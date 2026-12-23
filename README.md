@@ -7,7 +7,7 @@
 **多学校课表同步 · 教务 / 学习通导入 · 考试与成绩 · 上课提醒**
 
 作者：**Lux_**  
-版本号：**v2.5.0**（versionCode 34）  
+版本号：**v2.5.1**（versionCode 35）  
 编程语言：**Java（Android 原生）** + **HTML / CSS / JavaScript（WebView 界面）**  
 反馈 QQ：**2899381628**（直接搜索 QQ 号添加）
 
@@ -27,6 +27,7 @@
 - **教务同步**：账号密码或统一身份认证登录，拉取课表、考试、成绩。
 - **学习通导入**：登录学习通后导入课表并合并到当前档案。
 - **课表视图**：第 N 周切换、单双周 / 周次解析、5+4+3、4+4+4、11 节等作息模板；当前时间红线始终显示并压在课程块上方；当天所在列整列高亮，表头显示蓝色胶囊标记，跨天自动切换。
+- **今日状态**：今日页顶部卡片与课表红线共用 `core.js` 的时间/作息逻辑，正确区分「正在上课（距下课倒计时）」「下一节课」「今日课程已全部结束」；上课前和上课中不会误报已结束。
 - **考试 / 成绩**：考试按时间进入课表（带「考试」标记），成绩页按学期汇总。
 - **上课提醒**：本地通知提醒，按课表时间推送，支持测试通知与开机后恢复提醒。
 - **主题与外观**：深色、毛玻璃、iOS 风格主题，课表卡片式布局。
@@ -40,14 +41,14 @@
 ## 下载
 
 - 最新版 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/latest>
-- 当前版本：**v2.5.0**（见 [Releases](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases)）
+- 当前版本：**v2.5.1**（见 [Releases](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases)）
 
 ## 技术栈
 
 | 层级 | 技术 | 说明 |
 | --- | --- | --- |
 | Android 原生层 | **Java** | Activity、WebView 桥接、教务 / 学习通网络请求、提醒通知、更新检查 |
-| 界面层 | **HTML / CSS / JavaScript** | 单页应用，打包在 `app/src/main/assets/`，离线运行 |
+| 界面层 | **HTML / CSS / JavaScript** | 单页应用，打包在 `app/src/main/assets/`，离线运行；`core.js` 承载作息时间、课程状态与课表解析等纯逻辑 |
 | 构建 | Gradle 8.9 + Android Gradle Plugin 8.7.3 | compileSdk 35 / minSdk 26 / targetSdk 35 |
 | 更新 | GitHub Releases API | `UpdateClient.java` 检查最新 Release；`UpdateDownloader.java` 应用内下载、校验并调起系统安装器；`ApkProvider.java` 提供安装包文件内容源 |
 
@@ -72,7 +73,10 @@
 │       │   ├── Store.java               # 本机档案与配置存储
 │       │   ├── Notifier.java / ReminderReceiver.java / BootReceiver.java
 │       ├── assets/                      # 前端界面（HTML / CSS / JS）
+│       │   ├── core.js                  # 作息模板、时间定位、课程状态、课表解析（今日页与红线共用）
+│       │   └── app.js                   # 页面渲染、路由、同步与提醒等业务
 │       └── res/                         # 图标、主题、字符串
+├── tests/core.test.js                   # 核心逻辑自动化测试（node tests/core.test.js）
 ├── docs/avatar.jpg                      # 作者头像
 ├── build.gradle
 ├── settings.gradle
@@ -96,6 +100,14 @@ cp keystore.properties.example keystore.properties
 ```
 
 也可以用环境变量代替 `keystore.properties`：`KB_KEYSTORE`、`KB_STORE_PASSWORD`、`KB_KEY_ALIAS`、`KB_KEY_PASSWORD`。
+
+## 测试
+
+```bash
+node tests/core.test.js
+```
+
+覆盖课名/节次/周次解析、单节课状态、当天整体状态（上课前 / 上课中 / 课间 / 全部结束）以及课表红线位置计算。
 
 ## 检查更新说明
 
