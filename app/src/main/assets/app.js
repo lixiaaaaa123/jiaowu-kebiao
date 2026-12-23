@@ -1,6 +1,13 @@
 /* 教务课表（通用版）前端业务逻辑（原创实现） */
 'use strict';
 
+const CORE = window.KbCore;
+const {
+  WEEK_HEAD_H, WEEK_GAP, PERIOD_TEMPLATES, PERIODS, LEGACY_SEASON, DEFAULT_TEMPLATE,
+  templateOf, cleanCourseName, parsePeriodText, parseCoursePeriod, parseWeeks, inWeeks,
+  toMin, periodAt, nowMinutes, courseState, dayState, nowlineY
+} = CORE;
+
 /* ---------- 工具 ---------- */
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -14,52 +21,6 @@ const fmtYMD = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.
 const WEEK_CN = ['一', '二', '三', '四', '五', '六', '日'];
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-/* 课名清洗：去掉网页/教务课名末尾的 [15]、【03】、(第1-2节) 等班号/节次后缀 */
-function cleanCourseName(raw) {
-  let name = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
-  let prev;
-  do {
-    prev = name;
-    name = name.replace(/\s*[（(]\s*第?\s*\d{1,2}\s*(?:[-–—~至]\s*\d{1,2})?\s*节\s*[)）]\s*$/, '').trim();
-    name = name.replace(/\s*[\[【]\s*\d{1,3}\s*[\]】]\s*$/, '').trim();
-  } while (name && name !== prev);
-  return name || String(raw == null ? '' : raw).trim();
-}
-
-/* 节次解析：优先用 jc/jcs（如“6-8节”），它们比 jcor 更准；柳职大教务存在 jc=6-8节 但 jcor=6-9 的脏字段 */
-function parsePeriodText(txt) {
-  const raw = String(txt == null ? '' : txt).trim();
-  if (!raw) return null;
-  let m = raw.match(/(?:第\s*)?(\d{1,2})\s*(?:[-–—~至]\s*(\d{1,2}))?\s*节/);
-  if (m) {
-    const a = parseInt(m[1], 10), b = m[2] ? parseInt(m[2], 10) : a;
-    if (a >= 1 && b >= a) return { start: a, len: b - a + 1 };
-  }
-  if (/周/.test(raw)) return null;
-  m = raw.match(/^(\d{1,2})\s*[-–—~至]\s*(\d{1,2})$/);
-  if (m) {
-    const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
-    if (a >= 1 && b >= a) return { start: a, len: b - a + 1 };
-  }
-  if (/^\d{4}$/.test(raw)) {
-    const a = parseInt(raw.slice(0, 2), 10), b = parseInt(raw.slice(2), 10);
-    if (a >= 1 && b >= a) return { start: a, len: b - a + 1 };
-  }
-  if (/^\d{1,2}$/.test(raw)) return { start: parseInt(raw, 10), len: 2 };
-  return null;
-}
-function parseCoursePeriod(k) {
-  const fields = [k.jc, k.jcs, k.jcor, k.sksj];
-  for (let i = 0; i < fields.length; i++) {
-    const p = parsePeriodText(fields[i]);
-    if (!p || p.start < 1) continue;
-    const start = Math.min(14, p.start);
-    const end = Math.max(start, Math.min(14, p.start + p.len - 1));
-    return { start, len: end - start + 1 };
-  }
-  return { start: 1, len: 2 };
-}
 
 /* 按学校域名/校名识别，用于选官方作息模板 */
 function schoolKindOf(p) {
@@ -84,57 +45,12 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('on'), 2200);
 }
 
-/* ---------- 作息模板（9/10/11/12 节，每所学校档案各存一份） ---------- */
-const PERIOD_TEMPLATES = [
-  {
-    id: 'p9', label: '9 节', tag: '高职 / 老校区', short: '4+4+1', span: '08:00–21:00',
-    rows: [['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
-           ['14:30', '15:15'], ['15:25', '16:10'], ['16:20', '17:05'], ['19:30', '20:15'], ['20:25', '21:00']]
-  },
-  {
-    id: 'p10', label: '10 节', tag: '普通本科常见', short: '4+4+2', span: '08:00–20:40',
-    rows: [['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
-           ['14:00', '14:45'], ['14:55', '15:40'], ['15:50', '16:35'], ['16:45', '17:30'],
-           ['19:00', '19:45'], ['19:55', '20:40']]
-  },
-  {
-    id: 'p11', label: '11 节', tag: '晚课多（北方民大）', short: '4+4+3', span: '08:00–21:35',
-    rows: [['08:00', '08:45'], ['08:55', '09:40'], ['10:10', '10:55'], ['11:05', '11:50'],
-           ['14:00', '14:45'], ['14:55', '15:40'], ['16:10', '16:55'], ['17:05', '17:50'],
-           ['19:00', '19:45'], ['19:55', '20:40'], ['20:50', '21:35']]
-  },
-  {
-    id: 'p12', label: '12 节', tag: '柳职大 5+4+3', short: '5+4+3', span: '08:20–21:40',
-    rows: [['08:20', '09:00'], ['09:05', '09:45'], ['10:05', '10:45'], ['10:50', '11:30'], ['11:35', '12:15'],
-           ['14:30', '15:10'], ['15:15', '15:55'], ['16:15', '16:55'], ['17:00', '17:40'],
-           ['19:30', '20:10'], ['20:15', '20:55'], ['21:00', '21:40']]
-  },
-  {
-    id: 'scuec', label: '11 节', tag: '中南民大官方', short: '4+4+3', span: '08:00–21:05',
-    rows: [['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
-           ['14:10', '14:55'], ['15:05', '15:50'], ['16:00', '16:45'], ['16:55', '17:40'],
-           ['18:40', '19:25'], ['19:30', '20:15'], ['20:20', '21:05']]
-  }
-];
-const PERIODS = {};
-PERIOD_TEMPLATES.forEach(t => { PERIODS[t.id] = t.rows; });
-const LEGACY_SEASON = { winter: 'p9', summer: 'p9', liuzhi: 'p12' };
-const DEFAULT_TEMPLATE = 'p9';
-const templateOf = id => PERIOD_TEMPLATES.find(t => t.id === id) || PERIOD_TEMPLATES[0];
-const periods = () => PERIODS[S && S.season] || PERIOD_TEMPLATES[0].rows;
-const pFirst = p => { const r = periods()[p - 1]; return r ? r[0] : ''; };
-const pLast = p => { const r = periods()[p - 1]; return r ? r[1] : ''; };
-function pTime(p, which) {
-  const row = periods()[p - 1];
-  if (!row) return null;
-  const [h, m] = row[which === 's' ? 0 : 1].split(':').map(Number);
-  return { h, m };
-}
-function pDate(date, p, which) {
-  const t = pTime(p, which);
-  if (!t) return null;
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), t.h, t.m);
-}
+/* ---------- 作息模板包装（核心逻辑在 core.js，今日页与红线共用） ---------- */
+const periods = () => CORE.periods(S && S.season);
+const pFirst = p => CORE.periodFirst(periods(), p);
+const pLast = p => CORE.periodLast(periods(), p);
+const pTime = (p, which) => CORE.pTime(periods(), p, which);
+const pDate = (date, p, which) => CORE.pDate(date, p, which, periods());
 
 /* ---------- 多学校档案（原生层持久化，密码密文不出原生） ---------- */
 let ACTIVE = null;   // 当前学校档案 {id, school, base, apiRoot, vendor, user, hasPass}
@@ -203,31 +119,10 @@ function weekNo(date) {
   const diff = Math.floor((sod(date) - sod(semStart())) / DAY);
   return Math.floor(diff / 7) + 1;
 }
-function inWeeks(ranges, w) {
-  // r = [起始周, 结束周, 单双周]；单双周：0/缺省=不限，1=单周，2=双周
-  return (ranges || []).some(r => w >= r[0] && w <= r[1] &&
-    (!r[2] || (r[2] === 1 ? w % 2 === 1 : w % 2 === 0)));
-}
 function coursesOn(date) {
   const w = weekNo(date), d = dow(date);
   return S.courses.filter(c => c.day === d && inWeeks(c.weeks, w))
     .sort((a, b) => a.start - b.start);
-}
-/** 正方 zcd 解析："4周,7-9周,14-16周"、"第18周"、"10-14周(双)"、"13周,16周" 等 */
-function parseWeeks(txt) {
-  const out = [];
-  String(txt || '').split(/[,，、]/).forEach(seg => {
-    let s = seg.trim().replace(/第/g, '').replace(/[（(]\s*周\s*[）)]/g, '').replace(/周/g, '').trim();
-    if (!s) return;
-    let parity = 0;
-    if (/单/.test(s)) { parity = 1; s = s.replace(/[（(]?\s*单\s*[）)]?/g, ''); }
-    else if (/双/.test(s)) { parity = 2; s = s.replace(/[（(]?\s*双\s*[）)]?/g, ''); }
-    s = s.trim();
-    const m = s.match(/^(\d+)\s*[-–~]\s*(\d+)$/);
-    if (m) out.push([+m[1], +m[2], parity]);
-    else if (/^\d+$/.test(s)) out.push([+s, +s, parity]);
-  });
-  return out.length ? out : [[1, 20, 0]];
 }
 function weeksText(ranges) {
   return (ranges || []).map(r => (r[0] === r[1] ? r[0] : r[0] + '-' + r[1]) + (r[2] === 1 ? '(单)' : r[2] === 2 ? '(双)' : '')).join(',');
@@ -443,20 +338,19 @@ function renderToday() {
   $('#todayLunar').textContent = lunarOf(now);
   $('#weekBadge').textContent = '第' + weekNo(now) + '周';
   const list = coursesOn(now);
+  const P = periods();
   $('#todayCount').textContent = list.length ? list.length + ' 节' : '';
   const box = $('#todayList');
   if (!list.length) {
     box.innerHTML = '<div class="empty">今天没有课 🎉<br>去「课表」页看看本周安排，或 <button type="button" class="link-btn" id="todayCxImport">从学习通导入课表</button></div>';
   } else {
     box.innerHTML = list.map(c => {
-      const s = pDate(now, c.start, 's'), e = pDate(now, c.start + c.len - 1, 'e');
-      if (!s || !e) return '';
+      const st = courseState(c, now, P);
       let cls = 'todo', state = '未开始', bar = '';
-      if (now >= s && now <= e) {
+      if (st.state === 'live') {
         cls = 'live'; state = '上课中';
-        const pct = Math.min(100, Math.round((now - s) / (e - s) * 100));
-        bar = '<div class="tl-bar"><i style="width:' + pct + '%"></i></div>';
-      } else if (now > e) { cls = 'done'; state = '已结束'; }
+        bar = '<div class="tl-bar"><i style="width:' + Math.round(st.progress * 100) + '%"></i></div>';
+      } else if (st.state === 'done') { cls = 'done'; state = '已结束'; }
       const t1 = pFirst(c.start), t2 = pLast(c.start + c.len - 1);
       return '<div class="tl-item ' + cls + '"><div class="tl-time"><div class="t1">' + t1 + '</div><div class="t2">' + t2 + '</div></div>' +
         '<div class="tl-body"><div class="tl-name">' + esc(c.name) + '</div>' +
@@ -464,17 +358,25 @@ function renderToday() {
         '<div class="tl-state">' + state + '</div></div>';
     }).join('');
   }
-  // 下一节课
-  const next = list.find(c => { const st = pDate(now, c.start, 's'); return st && st > now; });
+  // 顶部卡片：正在上课 / 下一节课 / 已全部结束（统一由 core.js dayState 判断）
+  const ds = dayState(list, now, P);
   const nx = $('#nextCard');
-  if (next) {
-    const s = pDate(now, next.start, 's');
-    const mins = Math.round((s - now) / 60000);
-    nx.innerHTML = '<span class="n-cd">' + (mins >= 60 ? Math.floor(mins / 60) + '小时' + (mins % 60) + '分' : mins + '分钟') + '后</span>' +
+  if (ds.phase === 'live') {
+    const mins = ds.minutesToEnd;
+    const left = mins <= 0 ? '即将下课' : '距下课 ' + (mins >= 60 ? Math.floor(mins / 60) + '小时' + (mins % 60) + '分' : mins + '分钟');
+    nx.innerHTML = '<span class="n-cd">' + left + '</span>' +
+      '<div class="n-label">正在上课</div><div class="n-name">' + esc(ds.course.name) + '</div>' +
+      '<div class="n-meta">' + esc(ds.course.room || '教室未定') + (ds.course.teacher ? ' · ' + esc(ds.course.teacher) : '') + ' · ' + pLast(ds.course.start + ds.course.len - 1) + ' 下课</div>';
+    nx.hidden = false;
+  } else if (ds.phase === 'next') {
+    const next = ds.course;
+    const mins = ds.minutesToStart;
+    const left = mins <= 0 ? '马上' : (mins >= 60 ? Math.floor(mins / 60) + '小时' + (mins % 60) + '分' : mins + '分钟');
+    nx.innerHTML = '<span class="n-cd">' + left + '后</span>' +
       '<div class="n-label">下一节课</div><div class="n-name">' + esc(next.name) + '</div>' +
       '<div class="n-meta">' + esc(next.room || '') + ' · ' + pFirst(next.start) + ' 开始</div>';
     nx.hidden = false;
-  } else if (list.length) {
+  } else if (ds.phase === 'ended') {
     nx.innerHTML = '<div class="n-label">今日课程已全部结束</div><div class="n-name">收工 🎉</div>';
     nx.hidden = false;
   } else { nx.hidden = true; }
@@ -502,7 +404,6 @@ function renderCdCard() {
 let weekOffset = 0;
 let weekSwiped = false;   // 刚滑动过，抑制松手后的误点击
 let weekSliding = false;  // 翻页动画进行中
-const WEEK_HEAD_H = 30, WEEK_GAP = 2;
 const EXAM_MIN_H = 34;
 // 解析考试时间："09:00-11:00"（兼容全角冒号、波浪线、中文横线）
 function parseExamRange(time) {
@@ -654,33 +555,7 @@ function resetWeekTrack() {
   void tr.offsetWidth;
 }
 
-// 当前时间线的纵向位置：上课时在起止时间文字中线之间推进；课间从上一节结束时间平滑移到下一节开始时间；
-// 首节前停在首节开始时间，末节后停在末节结束时间（始终返回坐标，不隐藏）
-function nowlineY(mins, P, rowH) {
-  const n = P.length;
-  if (!n) return 0;
-  const lh = (rowH < 46 ? 10 : 10.5) * 1.5; // 与 .g-time 的 font-size × line-height 对齐
-  const rowTop = i => WEEK_HEAD_H + WEEK_GAP + i * (rowH + WEEK_GAP);
-  const startY = i => rowTop(i) + rowH / 2 - lh / 2;
-  const endY = i => rowTop(i) + rowH / 2 + lh / 2;
-  if (mins <= toMin(P[0][0])) return startY(0);
-  for (let i = 0; i < n; i++) {
-    const s = toMin(P[i][0]), e = toMin(P[i][1]);
-    if (mins >= s && mins <= e) {
-      const frac = (mins - s) / Math.max(1, e - s);
-      return startY(i) + frac * lh;
-    }
-    if (i < n - 1) {
-      const ns = toMin(P[i + 1][0]);
-      if (mins > e && mins < ns) {
-        const frac = (mins - e) / Math.max(1, ns - e);
-        return endY(i) + frac * (startY(i + 1) - endY(i));
-      }
-    }
-  }
-  return endY(n - 1);
-}
-
+// 当前时间线的纵向位置由 core.js 的 nowlineY 计算，与今日页共用同一套 periodAt/作息模板
 function renderWeek() {
   const now = new Date();
   const P = periods();
@@ -708,13 +583,14 @@ function renderWeek() {
     if (!S.courses.length) hint.innerHTML = '还没有课表 · 点空白格手动添加，或 <button type="button" class="link-btn" id="weekCxImport">从学习通导入课表</button>';
     else hint.textContent = '点空白格添加课程 · 点课程块编辑或删除 · 左右滑动课表切换周';
   }
-  // 当前时间线（只画在中间那页上）：当前周任何时间都显示，不隐藏
+  // 当前时间线（只画在中间那页上）：当前周任何时间都显示，不隐藏；状态与今日页共用 dayState
   const line = $('#nowline');
   if (line) {
     if (weekOffset === 0) {
-      const mins = now.getHours() * 60 + now.getMinutes();
+      const ds = dayState(coursesOn(now), now, P);
+      line.dataset.phase = ds.phase;
       line.hidden = false;
-      line.style.top = nowlineY(mins, P, rowH).toFixed(2) + 'px';
+      line.style.top = nowlineY(nowMinutes(now), P, rowH).toFixed(2) + 'px';
     } else {
       line.hidden = true;
     }
@@ -805,7 +681,6 @@ function initWeekSwipe() {
   wrap.addEventListener('touchend', endSwipe, { passive: true });
   wrap.addEventListener('touchcancel', endSwipe, { passive: true });
 }
-const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 
 /* ---------- 作息模板面板（课表页上方，默认折叠） ---------- */
 let tplOpen = false;
@@ -1629,8 +1504,8 @@ const APP_QQ = '2899381628';
 function appVer() {
   try {
     const v = (window.KB && KB.appVersion) ? String(KB.appVersion()) : '';
-    return (v && v !== 'preview') ? v : '2.5.0';
-  } catch (e) { return '2.5.0'; }
+    return (v && v !== 'preview') ? v : '2.5.1';
+  } catch (e) { return '2.5.1'; }
 }
 function verParts(v) {
   const m = String(v || '').match(/(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
