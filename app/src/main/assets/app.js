@@ -1504,8 +1504,8 @@ const APP_QQ = '2899381628';
 function appVer() {
   try {
     const v = (window.KB && KB.appVersion) ? String(KB.appVersion()) : '';
-    return (v && v !== 'preview') ? v : '2.5.1';
-  } catch (e) { return '2.5.1'; }
+    return (v && v !== 'preview') ? v : '1.0.0';
+  } catch (e) { return '1.0.0'; }
 }
 function verParts(v) {
   const m = String(v || '').match(/(\d+)(?:\.(\d+))?(?:\.(\d+))?/);

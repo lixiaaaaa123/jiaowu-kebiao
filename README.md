@@ -7,7 +7,7 @@
 **多学校课表同步 · 教务 / 学习通导入 · 考试与成绩 · 上课提醒**
 
 作者：**Lux_**  
-版本号：**v2.5.1**（versionCode 35）  
+版本号：**v1.0.0**（versionCode 1）  
 编程语言：**Java（Android 原生）** + **HTML / CSS / JavaScript（WebView 界面）**  
 反馈 QQ：**2899381628**（直接搜索 QQ 号添加）
 
@@ -41,8 +41,8 @@
 ## 下载
 
 - 最新版 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/latest>
-- 当前版本：**v2.5.1**（见 [Releases](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases)）
-- 开发日志：[CHANGELOG.md](CHANGELOG.md)（v1.0.0 – v2.5.1 全部 35 个版本）
+- 当前版本：**v1.0.0**（见 [Releases](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases)）
+- 开发日志：[CHANGELOG.md](CHANGELOG.md)（正式版 v1.0.0 + 开发阶段记录）
 
 ## 技术栈
 
