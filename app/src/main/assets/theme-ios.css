@@ -1,6 +1,8 @@
 body[data-theme="ios"] {
   --bg:#f2f2f7; --card:#ffffff; --text:#111114; --muted:#8e8e93;
   --line:#e5e5ea; --accent:#007aff; --accent-soft:#e5f1ff;
+  --today-bg:linear-gradient(180deg,rgba(0,122,255,.14) 0%,rgba(0,122,255,.05) 100%);
+  --today-border:rgba(0,122,255,.32);
   --head:#f9f9fb; --head-text:#111114;
   --radius:16px; --shadow:none;
   font-family:-apple-system,"SF Pro Text","PingFang SC",sans-serif;
