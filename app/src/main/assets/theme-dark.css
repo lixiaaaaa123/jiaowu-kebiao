@@ -1,6 +1,8 @@
 body[data-theme="dark"] {
   --bg:#12151c; --card:#1c212b; --text:#e6e9ef; --muted:#7d8698;
   --line:#2a3140; --accent:#5b8cff; --accent-soft:#232c3f;
+  --today-bg:linear-gradient(180deg,rgba(91,140,255,.22) 0%,rgba(91,140,255,.08) 100%);
+  --today-border:rgba(91,140,255,.42);
   --head:#161b26; --head-text:#e6e9ef;
   --shadow:0 1px 4px rgba(0,0,0,.35);
 }
