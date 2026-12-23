@@ -1707,10 +1707,21 @@ function checkUpdate(manual) {
     if (manual) { setUpdStatus('检查更新失败：' + e, 'bad'); toast('检查更新失败'); }
   }
 }
+function fmtUpdateNotes(s) {
+  return String(s || '').replace(/\r\n/g, '\n')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^\s*[-*]\s+/gm, '· ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 function showUpdateSheet(r) {
   const ver = appVer();
   const tag = r && r.tag ? String(r.tag) : '新版本';
-  const notes = (r && r.notes ? String(r.notes).trim() : '') || '修复已知问题并优化体验。';
+  const notes = fmtUpdateNotes(r && r.notes ? r.notes : '') || '修复已知问题并优化体验。';
   const url = (r && r.apkUrl) ? r.apkUrl : ((r && r.page) ? r.page : UPDATE_PAGE);
   const mask = openSheet(
     '<h3>发现新版本 ' + esc(tag) + '</h3>' +
