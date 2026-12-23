@@ -5,6 +5,8 @@ body {
   --bg:#f5f7fa; --card:#ffffff; --text:#1f2937; --muted:#8a94a6;
   --line:#e5e9f0; --accent:#2563eb; --accent-soft:#e8effd;
   --danger:#e5484d; --ok:#18a058; --radius:14px; --shadow:0 1px 4px rgba(30,40,60,.06);
+  --today-bg:linear-gradient(180deg,rgba(37,99,235,.15) 0%,rgba(37,99,235,.06) 100%);
+  --today-border:rgba(37,99,235,.35);
   --head:#1e40af; --head-text:#ffffff;
   background:var(--bg); color:var(--text);
   font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
@@ -128,7 +130,10 @@ body[data-theme="glass"] .tpl-fold { backdrop-filter:blur(14px); -webkit-backdro
 #page-week .hint { flex:0 0 auto; font-size:11px; margin:6px 0 0; }
 .g-head { grid-row:1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; font-weight:700; height:100%; }
 .g-head small { font-size:10px; color:var(--muted); font-weight:400; }
-.g-head.today { color:var(--accent); }
+.g-head.today { color:#fff; }
+.g-head.today .g-head-pill { display:flex; flex-direction:column; align-items:center; justify-content:center; max-width:100%; padding:2px 6px; border-radius:9px; background:var(--accent); color:#fff; line-height:1.1; box-shadow:0 1px 4px rgba(0,0,0,.18); }
+.g-head.today .g-head-pill small { color:rgba(255,255,255,.88); font-size:9px; line-height:1.1; font-weight:600; margin-top:1px; }
+.g-todaybar { position:relative; z-index:0; pointer-events:none; border-radius:10px; background:var(--today-bg); border:1px solid var(--today-border); }
 .g-time { grid-column:1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:10.5px; color:var(--muted); line-height:1.5; }
 .g-cell { border-radius:6px; background:transparent; }
 .g-cell:active { background:var(--accent-soft); }
