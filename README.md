@@ -7,7 +7,7 @@
 **多学校课表同步 · 教务 / 学习通导入 · 考试与成绩 · 上课提醒**
 
 作者：**Lux_**  
-版本号：**v2.4.9**（versionCode 33）  
+版本号：**v2.5.0**（versionCode 34）  
 编程语言：**Java（Android 原生）** + **HTML / CSS / JavaScript（WebView 界面）**  
 反馈 QQ：**2899381628**（直接搜索 QQ 号添加）
 
@@ -32,14 +32,15 @@
 - **主题与外观**：深色、毛玻璃、iOS 风格主题，课表卡片式布局。
 - **关于与更新**：
   - 「我的 → 关于」展示作者头像、作者名 **Lux_**、版本号、编程语言、反馈 QQ **2899381628**。
-  - **检查更新**：读取 GitHub Releases 最新版本接口，手动检查当前是否为最新版；发现新版本弹出更新说明，可直接前往 GitHub Release 下载 APK。
+  - **检查更新**：读取 GitHub Releases 最新版本接口，手动检查当前是否为最新版；发现新版本弹出更新说明。
+  - **应用内下载更新**：点「去下载」不再跳浏览器，App 内直接下载 APK 并显示进度，可随时取消、失败重试；下载完成后校验包名与签名，通过后调起系统安装器；首次安装会引导开启「安装未知应用」权限，返回 App 后自动继续安装。
   - **自动检查更新**：默认开启，打开 App 时静默检查一次；发现新版本弹窗提示；可在「关于」里关闭，失败不打扰。
-- **隐私**：无后台服务器，不上传用户课表、成绩、账号密码；检查更新只访问公开的 GitHub Releases 接口，不携带任何账号信息。
+- **隐私**：无后台服务器，不上传用户课表、成绩、账号密码；检查更新只访问公开的 GitHub Releases 接口，下载更新只从 GitHub Release 下载 APK 并校验签名，不携带任何账号信息。
 
 ## 下载
 
 - 最新版 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/latest>
-- 当前版本：**v2.4.9**（见 [Releases](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases)）
+- 当前版本：**v2.5.0**（见 [Releases](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases)）
 
 ## 技术栈
 
@@ -48,7 +49,7 @@
 | Android 原生层 | **Java** | Activity、WebView 桥接、教务 / 学习通网络请求、提醒通知、更新检查 |
 | 界面层 | **HTML / CSS / JavaScript** | 单页应用，打包在 `app/src/main/assets/`，离线运行 |
 | 构建 | Gradle 8.9 + Android Gradle Plugin 8.7.3 | compileSdk 35 / minSdk 26 / targetSdk 35 |
-| 更新 | GitHub Releases API | `UpdateClient.java` 读取最新 Release 的 tag 与更新说明 |
+| 更新 | GitHub Releases API | `UpdateClient.java` 检查最新 Release；`UpdateDownloader.java` 应用内下载、校验并调起系统安装器；`ApkProvider.java` 提供安装包文件内容源 |
 
 ## 目录结构
 
@@ -62,6 +63,8 @@
 │       │   ├── MainActivity.java        # WebView 容器 + 文件/权限/返回键
 │       │   ├── Bridge.java              # JS ↔ Java 桥（同步、存储、提醒、检查更新、打开链接）
 │       │   ├── UpdateClient.java        # GitHub Releases 版本检查
+│       │   ├── UpdateDownloader.java    # 应用内下载 APK、进度/取消、包名与签名校验、调起安装器
+│       │   ├── ApkProvider.java         # 只读 ContentProvider，向系统安装器提供 APK 文件
 │       │   ├── JwClient.java            # 教务系统抓取与解析
 │       │   ├── ChaoxingClient.java      # 学习通接口
 │       │   ├── ChaoxingLoginActivity.java
@@ -101,6 +104,7 @@ cp keystore.properties.example keystore.properties
 - 版本比较：按 `主版本.次版本.修订号` 逐段比较，仅当远端版本大于当前 `BuildConfig.VERSION_NAME` 时提示更新。
 - 自动检查：默认开启；每次启动 App 在隐私声明确认后静默检查一次；可在「我的 → 关于」关闭；网络失败静默忽略，不弹窗不打扰。
 - 手动检查：在「我的 → 关于 → 检查更新」触发，结果会明确提示「已是最新版本」或「发现新版本」。
+- 应用内下载：仅允许下载仓库 Release 的 `.apk` 链接，支持重定向；下载到应用私有目录，显示进度并可取消；完成后校验 APK 包名必须为 `com.gxxd.kebiao` 且签名证书与当前安装应用一致，校验通过才调起系统安装器；首次安装需在系统设置允许「安装未知应用」，返回后自动继续安装。
 
 ## 反馈
 
