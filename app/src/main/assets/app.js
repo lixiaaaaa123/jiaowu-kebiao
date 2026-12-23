@@ -614,11 +614,18 @@ function weekGridHTML(off, P, now) {
   const base = addDays(semStart(), (weekNo(now) - 1 + weekOffset + off) * 7);
   const w = weekNo(base);
   let html = '<div class="g-head" style="grid-column:1;grid-row:1"></div>';
+  let todayCol = 0;
   for (let d = 1; d <= 7; d++) {
     const date = addDays(base, d - 1);
     const isToday = fmtYMD(date) === fmtYMD(now);
-    html += '<div class="g-head' + (isToday ? ' today' : '') + '" style="grid-column:' + (d + 1) + ';grid-row:1">周' + WEEK_CN[d - 1] + '<small>' + (date.getMonth() + 1) + '/' + date.getDate() + '</small></div>';
+    if (isToday) todayCol = d;
+    const dateTxt = (date.getMonth() + 1) + '/' + date.getDate();
+    const headTxt = '周' + WEEK_CN[d - 1];
+    html += '<div class="g-head' + (isToday ? ' today' : '') + '" style="grid-column:' + (d + 1) + ';grid-row:1">' +
+      (isToday ? '<span class="g-head-pill">' + headTxt + '<small>' + dateTxt + '</small></span>' : headTxt + '<small>' + dateTxt + '</small>') +
+      '</div>';
   }
+  if (todayCol) html += '<div class="g-todaybar" style="grid-column:' + (todayCol + 1) + ';grid-row:2 / -1"></div>';
   P.forEach((row, i) => {
     html += '<div class="g-time" style="grid-row:' + (i + 2) + '">' + row[0].slice(0, 5) + '<br>' + row[1].slice(0, 5) + '</div>';
     for (let d = 1; d <= 7; d++) {
@@ -1622,8 +1629,8 @@ const APP_QQ = '2899381628';
 function appVer() {
   try {
     const v = (window.KB && KB.appVersion) ? String(KB.appVersion()) : '';
-    return (v && v !== 'preview') ? v : '2.4.8';
-  } catch (e) { return '2.4.8'; }
+    return (v && v !== 'preview') ? v : '2.4.9';
+  } catch (e) { return '2.4.9'; }
 }
 function verParts(v) {
   const m = String(v || '').match(/(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
