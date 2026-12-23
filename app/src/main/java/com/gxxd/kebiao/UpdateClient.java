@@ -1,0 +1,98 @@
+package com.gxxd.kebiao;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * 从 GitHub Releases 读取最新版本信息（公开仓库，无需 Token，不携带任何用户数据）。
+ * 返回给前端 window.KB_onUpdate(json)
+ */
+public final class UpdateClient {
+
+    private UpdateClient() {}
+
+    public static String check(String repo) {
+        HttpURLConnection cn = null;
+        try {
+            String r = repo == null ? "" : repo.trim();
+            if (!r.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) {
+                return err("仓库名格式不正确");
+            }
+            URL u = new URL("https://api.github.com/repos/" + r + "/releases/latest");
+            cn = (HttpURLConnection) u.openConnection();
+            cn.setConnectTimeout(8000);
+            cn.setReadTimeout(8000);
+            cn.setRequestMethod("GET");
+            cn.setRequestProperty("Accept", "application/vnd.github+json");
+            cn.setRequestProperty("User-Agent", "GxxdKebiao-Android");
+            cn.setRequestProperty("Cache-Control", "no-cache");
+            int code = cn.getResponseCode();
+            if (code < 200 || code >= 300) {
+                if (code == 404) return err("还没有发布版本");
+                if (code == 403 || code == 429) return err("请求太频繁，请稍后再试");
+                return err("HTTP " + code);
+            }
+            InputStream in = cn.getInputStream();
+            BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line).append('\n');
+            br.close();
+
+            JSONObject o = new JSONObject(sb.toString());
+            String tag = o.optString("tag_name", "");
+            String name = o.optString("name", "");
+            String notes = o.optString("body", "");
+            String page = o.optString("html_url", "");
+            String apkUrl = "";
+            String apkName = "";
+            JSONArray assets = o.optJSONArray("assets");
+            if (assets != null) {
+                for (int i = 0; i < assets.length(); i++) {
+                    JSONObject a = assets.optJSONObject(i);
+                    if (a == null) continue;
+                    String n = a.optString("name", "");
+                    if (n.toLowerCase().endsWith(".apk")) {
+                        apkUrl = a.optString("browser_download_url", "");
+                        apkName = n;
+                        break;
+                    }
+                }
+            }
+            if (tag.isEmpty()) return err("最新版本信息为空");
+            JSONObject out = new JSONObject();
+            out.put("ok", true);
+            out.put("tag", tag);
+            out.put("name", name);
+            out.put("notes", notes);
+            out.put("page", page);
+            out.put("apkUrl", apkUrl);
+            out.put("apkName", apkName);
+            return out.toString();
+        } catch (Exception e) {
+            String m = e.getMessage();
+            if (m == null || m.trim().isEmpty()) m = e.getClass().getSimpleName();
+            return err(m);
+        } finally {
+            if (cn != null) cn.disconnect();
+        }
+    }
+
+    private static String err(String msg) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", false);
+            o.put("err", msg == null ? "网络错误" : msg);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"ok\":false,\"err\":\"网络错误\"}";
+        }
+    }
+}

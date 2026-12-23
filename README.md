@@ -1,2 +1,113 @@
-# jiaowu-kebiao
-教务课表：多学校课表同步 / 学习通导入 / 考试 / 成绩 / 上课提醒（作者 Lux_）
+<div align="center">
+
+<img src="docs/avatar.jpg" width="120" height="120" alt="作者头像 Lux_" style="border-radius:50%" />
+
+# 教务课表
+
+**多学校课表同步 · 教务 / 学习通导入 · 考试与成绩 · 上课提醒**
+
+作者：**Lux_**  
+版本号：**v2.4.8**（versionCode 32）  
+编程语言：**Java（Android 原生）** + **HTML / CSS / JavaScript（WebView 界面）**  
+反馈 QQ：**2899381628**（直接搜索 QQ 号添加）
+
+</div>
+
+---
+
+## 这是什么
+
+教务课表是一款 Android 第三方课表工具，不依赖自建后台服务器，课表数据从学校教务系统直接同步到本机。支持多所学校档案切换、教务系统统一身份认证（CAS）、学习通课表导入、考试成绩与考试安排、上课提醒、课表当前时间红线、深色 / 毛玻璃 / iOS 主题等。
+
+> 非学校官方应用，个人开发，数据只保存在本机。
+
+## 主要功能
+
+- **多学校档案**：一个 App 管理多所学校，支持柳州职业技术大学、广西现代职业技术学院、中南民族大学等教务/认证结构。
+- **教务同步**：账号密码或统一身份认证登录，拉取课表、考试、成绩。
+- **学习通导入**：登录学习通后导入课表并合并到当前档案。
+- **课表视图**：第 N 周切换、单双周 / 周次解析、5+4+3、4+4+4、11 节等作息模板；当前时间红线始终显示并压在课程块上方。
+- **考试 / 成绩**：考试按时间进入课表（带「考试」标记），成绩页按学期汇总。
+- **上课提醒**：本地通知提醒，支持每天课程、考试倒计时。
+- **主题与外观**：深色、毛玻璃、iOS 风格主题，桌面小组件式卡片布局。
+- **关于与更新**：
+  - 「我的 → 关于」展示作者头像、作者名 **Lux_**、版本号、编程语言、反馈 QQ **2899381628**。
+  - **检查更新**：读取 GitHub Releases 最新版本接口，手动检查当前是否为最新版；发现新版本弹出更新说明，可直接前往 GitHub Release 下载 APK。
+  - **自动检查更新**：默认开启，打开 App 时静默检查一次；发现新版本弹窗提示；可在「关于」里关闭，失败不打扰。
+- **隐私**：无后台服务器，不上传用户课表、成绩、账号密码；检查更新只访问公开的 GitHub Releases 接口，不携带任何账号信息。
+
+## 下载
+
+- 最新版 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/latest>
+- 当前版本：**v2.4.8**（见 [Releases](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases)）
+
+## 技术栈
+
+| 层级 | 技术 | 说明 |
+| --- | --- | --- |
+| Android 原生层 | **Java** | Activity、WebView 桥接、教务 / 学习通网络请求、提醒通知、更新检查 |
+| 界面层 | **HTML / CSS / JavaScript** | 单页应用，打包在 `app/src/main/assets/`，离线运行 |
+| 构建 | Gradle 8.9 + Android Gradle Plugin 8.7.3 | compileSdk 35 / minSdk 26 / targetSdk 35 |
+| 更新 | GitHub Releases API | `UpdateClient.java` 读取最新 Release 的 tag 与更新说明 |
+
+## 目录结构
+
+```text
+.
+├── app/
+│   ├── build.gradle                     # 应用模块配置（签名从本机配置读取）
+│   └── src/main/
+│       ├── AndroidManifest.xml
+│       ├── java/com/gxxd/kebiao/        # Java 原生层
+│       │   ├── MainActivity.java        # WebView 容器 + 文件/权限/返回键
+│       │   ├── Bridge.java              # JS ↔ Java 桥（同步、存储、提醒、检查更新、打开链接）
+│       │   ├── UpdateClient.java        # GitHub Releases 版本检查
+│       │   ├── JwClient.java            # 教务系统抓取与解析
+│       │   ├── ChaoxingClient.java      # 学习通接口
+│       │   ├── ChaoxingLoginActivity.java
+│       │   ├── WebLoginActivity.java    # 统一身份认证 / 教务登录 WebView
+│       │   ├── Store.java               # 本机档案与配置存储
+│       │   ├── Notifier.java / ReminderReceiver.java / BootReceiver.java
+│       ├── assets/                      # 前端界面（HTML / CSS / JS）
+│       └── res/                         # 图标、主题、字符串
+├── docs/avatar.jpg                      # 作者头像
+├── build.gradle
+├── settings.gradle
+├── gradle.properties
+├── gradlew / gradlew.bat
+└── keystore.properties.example          # 签名配置示例（不要提交真实密钥）
+```
+
+## 构建
+
+环境要求：JDK 17+（开发使用 JDK 21）、Android SDK（compileSdk 35、build-tools 36.0.0）、Gradle 8.9。
+
+```bash
+# 1. 准备签名配置（可选；不配置则输出未签名 release 包）
+cp keystore.properties.example keystore.properties
+# 编辑 keystore.properties，填入你自己的 keystore 路径与密码
+
+# 2. 编译 release
+./gradlew assembleRelease
+# 产物：app/build/outputs/apk/release/app-release.apk
+```
+
+也可以用环境变量代替 `keystore.properties`：`KB_KEYSTORE`、`KB_STORE_PASSWORD`、`KB_KEY_ALIAS`、`KB_KEY_PASSWORD`。
+
+## 检查更新说明
+
+- 请求地址：`https://api.github.com/repos/lixiaaaaa123/jiaowu-kebiao/releases/latest`
+- 读取字段：`tag_name`（版本号）、`body`（更新说明）、`html_url`（发布页）
+- 版本比较：按 `主版本.次版本.修订号` 逐段比较，仅当远端版本大于当前 `BuildConfig.VERSION_NAME` 时提示更新。
+- 自动检查：默认开启；每次启动 App 在隐私声明确认后静默检查一次；可在「我的 → 关于」关闭；网络失败静默忽略，不弹窗不打扰。
+- 手动检查：在「我的 → 关于 → 检查更新」触发，结果会明确提示「已是最新版本」或「发现新版本」。
+
+## 反馈
+
+- 作者：**Lux_**
+- 反馈 QQ：**2899381628**
+- GitHub Issues：<https://github.com/lixiaaaaa123/jiaowu-kebiao/issues>
+
+## 声明
+
+本项目为个人学习与自用工具，非任何学校官方产品。请遵守所在学校教务系统的使用规定，不要将本工具用于高频请求或商业化抓取。

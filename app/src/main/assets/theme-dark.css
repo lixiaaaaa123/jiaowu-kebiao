@@ -1,0 +1,11 @@
+body[data-theme="dark"] {
+  --bg:#12151c; --card:#1c212b; --text:#e6e9ef; --muted:#7d8698;
+  --line:#2a3140; --accent:#5b8cff; --accent-soft:#232c3f;
+  --head:#161b26; --head-text:#e6e9ef;
+  --shadow:0 1px 4px rgba(0,0,0,.35);
+}
+body[data-theme="dark"] input, body[data-theme="dark"] select, body[data-theme="dark"] textarea { background:#232936; border-color:#2a3140; color:#e6e9ef; }
+body[data-theme="dark"] .cx-tag.warn { color:#f0b45c; }
+body[data-theme="dark"] .mini.danger { background:#3a2224; }
+body[data-theme="dark"] .sheet .btns .del { background:#3a2224; }
+body[data-theme="dark"] .sheet .btns .cancel { background:#232936; }

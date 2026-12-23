@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 发布签名从本机 keystore.properties（已加入 .gitignore）或环境变量读取，
+// 不把密钥和密码写进仓库。
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def storePath = keystoreProps.getProperty('storeFile') ?: System.getenv('KB_KEYSTORE')
+def storePassword = keystoreProps.getProperty('storePassword') ?: System.getenv('KB_STORE_PASSWORD')
+def keyAlias = keystoreProps.getProperty('keyAlias') ?: System.getenv('KB_KEY_ALIAS')
+def keyPassword = keystoreProps.getProperty('keyPassword') ?: System.getenv('KB_KEY_PASSWORD')
+def hasReleaseSigning = storePath && storePassword && keyAlias && keyPassword
+
+android {
+    namespace 'com.gxxd.kebiao'
+    compileSdk 35
+    buildToolsVersion "36.0.0"
+
+    defaultConfig {
+        applicationId "com.gxxd.kebiao"
+        minSdk 26
+        targetSdk 35
+        versionCode 32
+        versionName "2.4.8"
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(storePath)
+                storePassword storePassword
+                keyAlias keyAlias
+                keyPassword keyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+}
+
+dependencies {
+}

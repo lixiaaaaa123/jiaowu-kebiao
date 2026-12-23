@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>教务课表</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="theme-dark.css">
+<link rel="stylesheet" href="theme-glass.css">
+<link rel="stylesheet" href="theme-ios.css">
+</head>
+<body data-theme="default">
+
+<header id="topbar">
+  <div class="tb-left">
+    <div class="tb-title" id="tbTitle">教务课表</div>
+    <div class="tb-sub" id="tbSub">未添加学校 · 第三方工具</div>
+  </div>
+  <div class="tb-week" id="weekBadge">第–周</div>
+</header>
+
+<main id="main">
+
+  <section class="page" id="page-today">
+    <div class="card hero">
+      <div class="hero-date" id="todayDate"></div>
+      <div class="hero-lunar" id="todayLunar"></div>
+    </div>
+    <div class="card weather" id="weatherCard"><span class="muted">天气加载中…</span></div>
+    <div class="card next" id="nextCard"></div>
+    <div class="sec-title">今日课程<span class="sec-extra" id="todayCount"></span></div>
+    <div id="todayList"></div>
+    <div class="sec-title">最近倒数日</div>
+    <div class="card cd" id="cdCard"></div>
+  </section>
+
+  <section class="page" id="page-week">
+    <div class="tpl-fold" id="tplFold">
+      <button type="button" class="tpl-head" id="tplToggle" aria-expanded="false">
+        <span class="tpl-name">作息模板</span>
+        <span class="tpl-current" id="tplCurrent">当前：9 节 · 4+4+1</span>
+        <span class="tpl-arrow" id="tplArrow">展开 ▾</span>
+      </button>
+      <div class="tpl-body" id="tplBody" hidden>
+        <div class="tpl-opts" id="tplOpts"></div>
+        <div class="tpl-tip">切换后课表按新模板的节次和时间重排；超出新节数的课程会提示并压缩到末节。</div>
+      </div>
+    </div>
+    <div class="weekbar">
+      <button class="wbtn" id="wPrev">‹</button>
+      <div class="wlabel" id="wLabel"></div>
+      <button class="wbtn" id="wNext">›</button>
+      <button class="mini" id="wNow">回本周</button>
+    </div>
+    <div class="grid-wrap" id="gridWrap">
+      <div class="grid-view" id="gridView">
+        <div class="grid-track" id="gridTrack">
+          <div class="grid" id="gridPrev"></div>
+          <div class="grid" id="grid"></div>
+          <div class="grid" id="gridNext"></div>
+        </div>
+      </div>
+    </div>
+    <div class="hint" id="weekHint">点空白格添加课程 · 点课程块编辑或删除 · 左右滑动课表切换周</div>
+  </section>
+
+  <section class="page" id="page-grade">
+    <div class="card stats" id="gradeStats"></div>
+    <div class="chips" id="gradeChips"></div>
+    <div id="gradeList"></div>
+  </section>
+
+  <section class="page" id="page-exam">
+    <div class="sec-title">考试安排<button class="mini" id="addExam">＋ 手动添加</button></div>
+    <div id="examList"></div>
+  </section>
+
+  <section class="page" id="page-me">
+    <div class="sec-title">我的学校<button class="mini" id="addSchoolBtn">＋ 添加学校</button></div>
+    <div class="card" id="schoolBox" style="padding-top:4px;padding-bottom:4px"></div>
+
+    <button type="button" class="card cx-entry" id="cxImportBtn">
+      <span class="cx-entry-ico">📥</span>
+      <span class="cx-entry-main"><b>从学习通导入课表</b><small>登录学习通自动导入，也可粘贴链接</small></span>
+      <span class="cx-entry-arrow">›</span>
+    </button>
+    <div class="card set-card">
+      <div class="set-row"><span>学习通课表 <small class="muted" id="cxCourseInfo"></small></span><button type="button" class="mini danger" id="clearCxBtn">删除学习通课表</button></div>
+    </div>
+
+    <div class="card row-card" id="syncCard">
+      <button class="primary" id="syncBtn">立即同步教务</button>
+      <div class="sync-hint" id="syncHint" style="display:none"></div>
+      <div class="sync-info" id="syncInfo"></div>
+      <div class="sync-info" id="syncErr" style="color:#c0392b;white-space:pre-wrap"></div>
+      <label class="switch-row"><span>自动同步（打开App时）</span><input type="checkbox" id="autoSync"></label>
+    </div>
+
+    <div class="card set-card">
+      <div class="set-row"><span>开学日期（第1周周一）</span><input type="date" id="semStart"></div>
+      <div class="set-row"><span>上课提醒</span><input type="checkbox" id="remindOn"></div>
+      <div class="set-row"><span>提前提醒</span><select id="lead"><option value="5">5分钟</option><option value="10">10分钟</option><option value="15">15分钟</option><option value="20">20分钟</option></select></div>
+      <div class="set-row"><span>通知测试</span><button class="mini" id="testNotify">发一条</button></div>
+      <div class="set-row"><span>按键音效</span><input type="checkbox" id="soundOn"></div>
+      <div class="set-row"><span>按键震动</span><input type="checkbox" id="vibrateOn"></div>
+    </div>
+
+    <div class="card set-card">
+      <div class="set-row"><span>天气（公共接口 api.open-meteo.com）</span><input type="checkbox" id="weatherOn"></div>
+      <div class="set-row"><span>隐私声明</span><button class="mini" id="privacyBtn">查看</button></div>
+      <div class="set-row"><span>连接白名单</span><button class="mini" id="whitelistBtn">查看</button></div>
+    </div>
+
+    <div class="card set-card">
+      <div class="set-row"><span>主题</span></div>
+      <div class="theme-pick" id="themePick">
+        <button data-t="default">默认</button><button data-t="dark">深色</button><button data-t="glass">玻璃</button><button data-t="ios">iOS</button>
+      </div>
+    </div>
+    <div class="card set-card">
+      <div class="set-row"><span>倒数纪念日</span><button class="mini" id="addCd">＋ 添加</button></div>
+      <div id="cdList"></div>
+    </div>
+    <div class="card set-card">
+      <div class="set-row"><span>演示数据</span><button class="mini" id="demoBtn">载入</button></div>
+      <div class="set-row"><span>清除演示数据</span><button class="mini danger" id="clearDemoBtn">清除</button></div>
+      <div class="set-row"><span>清空全部本地数据</span><button class="mini danger" id="wipeBtn">清空</button></div>
+    </div>
+    <button type="button" class="card about-entry" id="aboutBtn">
+      <img class="about-entry-av" src="avatar.jpg" alt="Lux_">
+      <span class="about-entry-main">
+        <b>关于</b>
+        <small>教务课表 v<span id="ver">2.4.8</span> · 作者 Lux_</small>
+      </span>
+      <span class="about-entry-arrow">›</span>
+    </button>
+  </section>
+
+</main>
+
+<nav id="tabbar">
+  <button data-tab="today" class="on"><i>📅</i><span>今日</span></button>
+  <button data-tab="week"><i>🗓️</i><span>课表</span></button>
+  <button data-tab="grade"><i>💯</i><span>成绩</span></button>
+  <button data-tab="exam"><i>⏰</i><span>考试</span></button>
+  <button data-tab="me"><i>⚙️</i><span>我的</span></button>
+</nav>
+
+<div id="modalRoot"></div>
+<div id="toast"></div>
+
+<script src="regions.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+body[data-theme="ios"] {
+  --bg:#f2f2f7; --card:#ffffff; --text:#111114; --muted:#8e8e93;
+  --line:#e5e5ea; --accent:#007aff; --accent-soft:#e5f1ff;
+  --head:#f9f9fb; --head-text:#111114;
+  --radius:16px; --shadow:none;
+  font-family:-apple-system,"SF Pro Text","PingFang SC",sans-serif;
+}
+body[data-theme="ios"] #topbar { border-bottom:1px solid var(--line); }
+body[data-theme="ios"] .tb-week { background:var(--accent-soft); color:var(--accent); }
+body[data-theme="ios"] .card, body[data-theme="ios"] .tl-item, body[data-theme="ios"] .gr-row,
+body[data-theme="ios"] .ex-card, body[data-theme="ios"] .grid-wrap { box-shadow:none; }
+body[data-theme="ios"] .g-course { border-radius:10px; }

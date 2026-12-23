@@ -1,0 +1,18 @@
+# 构建产物与本机配置，不提交
+.gradle/
+.idea/
+build/
+app/build/
+*.iml
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+*.ap_
+*.dex
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/

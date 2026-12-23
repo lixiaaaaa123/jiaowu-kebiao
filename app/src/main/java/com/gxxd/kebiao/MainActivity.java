@@ -1,0 +1,155 @@
+package com.gxxd.kebiao;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+/**
+ * WebView 容器：前端全部在 assets 内，原生只负责桥接、登录抓取与提醒。
+ */
+public class MainActivity extends Activity {
+
+    private static final int REQ_CX_LOGIN = 301;
+    private static final int REQ_WEB_LOGIN = 302;
+    private WebView web;
+    private FrameLayout root;
+    private Bridge bridge;
+    private boolean pageReady;
+    private int insetTopPx, insetBottomPx;
+    private String cxLoginToken;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        root = new FrameLayout(this);
+        web = new WebView(this);
+        root.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+
+        // Android 15 起强制全面屏：
+        // 1) 内容画到状态栏/导航栏下面，WebView 的 env(safe-area-inset-bottom) 恒为 0 → 把系统栏高度传给网页；
+        // 2) 软键盘弹出时窗口不再自动缩（adjustResize 失效）→ 根容器底部垫一个键盘高度，输入框才不会被键盘挡住。
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int ime = 0;
+            if (Build.VERSION.SDK_INT >= 30) {
+                insetTopPx = insets.getInsets(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top;
+                ime = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                insetBottomPx = ime > 0 ? 0 : insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+            } else {
+                insetTopPx = insets.getSystemWindowInsetTop();
+                insetBottomPx = insets.getStableInsetBottom();
+            }
+            v.setPadding(0, 0, 0, ime);
+            pushInsets();
+            return insets;
+        });
+        root.requestApplyInsets();
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setAllowContentAccess(true);
+        s.setTextZoom(100);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setMediaPlaybackRequiresUserGesture(false);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pageReady = true;
+                pushInsets();
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient());
+        bridge = new Bridge(this, web);
+        web.addJavascriptInterface(bridge, "KB");
+        web.loadUrl("file:///android_asset/index.html");
+
+        Notifier.ensureChannel(this);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
+        }
+    }
+
+    /** 由 Bridge.loginChaoxing 在主线程调用：打开学习通官方登录页。 */
+    void openChaoxingLogin(String token) {
+        cxLoginToken = token == null ? "" : token;
+        try {
+            startActivityForResult(new Intent(this, ChaoxingLoginActivity.class), REQ_CX_LOGIN);
+        } catch (Exception e) {
+            String t = cxLoginToken;
+            cxLoginToken = null;
+            if (bridge != null) bridge.cancelChaoxingLogin(t);
+        }
+    }
+
+    /** 由 Bridge.loginWeb 在主线程调用：打开通用网页登录导入页（中南民大使用预置三线路）。 */
+    void openWebLogin(String school, String entry) {
+        try {
+            Intent it = new Intent(this, WebLoginActivity.class);
+            it.putExtra("school", school == null ? "" : school);
+            it.putExtra("entry", entry == null ? "" : entry);
+            startActivityForResult(it, REQ_WEB_LOGIN);
+        } catch (Exception e) {
+            if (bridge != null) bridge.cancelWebImport("打不开网页登录页：" + e.getMessage());
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_CX_LOGIN) {
+            String t = cxLoginToken;
+            cxLoginToken = null;
+            if (bridge == null) return;
+            if (resultCode == RESULT_OK) bridge.finishChaoxingLogin(t);
+            else bridge.cancelChaoxingLogin(t);
+        } else if (requestCode == REQ_WEB_LOGIN) {
+            if (bridge == null) return;
+            if (resultCode == RESULT_OK && data != null) {
+                bridge.finishWebImport(data.getStringExtra("result"));
+            } else {
+                bridge.cancelWebImport(null);
+            }
+        }
+    }
+
+    private void pushInsets() {
+        if (web == null || !pageReady) return;
+        float d = getResources().getDisplayMetrics().density;
+        String js = "document.documentElement.style.setProperty('--kb-top','" + (insetTopPx / d) + "px');"
+                + "document.documentElement.style.setProperty('--kb-bottom','" + (insetBottomPx / d) + "px');";
+        web.evaluateJavascript(js, null);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) {
+            web.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
+    }
+}
