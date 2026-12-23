@@ -1562,7 +1562,7 @@ window.KB_onProbe = function (r) {
 /* ---------- 隐私声明 / 连接白名单 ---------- */
 const PRIVACY_TEXT =
   '本应用无后台服务器。正方/学习通账号密码或登录状态仅存本机；采用「网页登录导入」的学校（如中南民族大学）在 App 内打开学校官方网页，由你本人在网页里输入账号密码，App 不保存账号密码、不抓取登录请求，只读取你主动打开并点击「读取本页课表」的课表页面。课表数据直连学校教务系统获取，开发者无法接触你的任何数据。<br><br>' +
-  '对外连接白名单：你填写的学校教务入口及其学校主域名下的登录 / 教务页面（走统一身份认证时还会连接学校的 SSO 登录页；中南民族大学会连接 id.scuec.edu.cn 统一身份认证、ssfw.scuec.edu.cn 教务师生端、ehall.scuec.edu.cn 信息门户、webvpn.scuec.edu.cn 网页 VPN 等你主动选择的官方入口）；仅在你主动使用「从学习通导入课表」时，连接超星官方域名——登录时打开官方登录页 passport2.chaoxing.com（及其静态资源域名），登录后由本机带着会话 Cookie 请求 kb.chaoxing.com 读取你的课表；也可以不登录、只粘贴课表分享链接解析公开数据。学习通登录状态仅保存在本机 WebView 中，本 App 不上传账号密码、Cookie 或本地课表；仅在天气开关开启时，额外连接公共天气接口 api.open-meteo.com；检查更新时连接 GitHub 公共接口 api.github.com 读取最新版本号与更新说明，不携带任何本地数据（自动检查可在「关于」里关闭）。<br><br>' +
+  '对外连接白名单：你填写的学校教务入口及其学校主域名下的登录 / 教务页面（走统一身份认证时还会连接学校的 SSO 登录页；中南民族大学会连接 id.scuec.edu.cn 统一身份认证、ssfw.scuec.edu.cn 教务师生端、ehall.scuec.edu.cn 信息门户、webvpn.scuec.edu.cn 网页 VPN 等你主动选择的官方入口）；仅在你主动使用「从学习通导入课表」时，连接超星官方域名——登录时打开官方登录页 passport2.chaoxing.com（及其静态资源域名），登录后由本机带着会话 Cookie 请求 kb.chaoxing.com 读取你的课表；也可以不登录、只粘贴课表分享链接解析公开数据。学习通登录状态仅保存在本机 WebView 中，本 App 不上传账号密码、Cookie 或本地课表；仅在天气开关开启时，额外连接公共天气接口 api.open-meteo.com；检查更新时连接 GitHub 公共接口 api.github.com 读取最新版本号与更新说明；下载更新时从 GitHub Release 下载 APK 到本机并校验签名，不携带任何本地数据（自动检查可在「关于」里关闭）。<br><br>' +
   '注意：教务网站若为 HTTP 明文传输，公共网络下存在被窃听可能，建议在校园网或移动流量下同步。<br><br>' +
   '本应用为个人开发的第三方工具，非学校官方出品，数据以教务系统为准。';
 
@@ -1608,8 +1608,8 @@ function openWhitelistSheet() {
     '<div class="muted">点「登录学习通并自动导入」时打开超星官方登录页（passport2.chaoxing.com 等超星域名），登录后由本机读取你的课表；或粘贴课表分享链接直接读取公开课表。登录会话仅保存在本机，不上传账号密码、Cookie 或本地课表。</div></div>');
   items.push('<div class="wl-item"><b>天气接口 api.open-meteo.com（默认关闭）</b>' +
     '<div class="muted">仅在「我的」里手动开启后才请求；关闭时 App 不发生任何天气请求。</div></div>');
-  items.push('<div class="wl-item"><b>GitHub 更新检查 api.github.com（默认开启）</b>' +
-    '<div class="muted">打开 App 或点「检查更新」时读取公开仓库 lixiaaaaa123/jiaowu-kebiao 的最新 Release 版本号与更新说明；不上传任何本地数据，自动检查可在「我的 → 关于」里关闭。</div></div>');
+  items.push('<div class="wl-item"><b>GitHub 更新检查与下载（默认开启）</b>' +
+    '<div class="muted">打开 App 或点「检查更新」时读取公开仓库 lixiaaaaa123/jiaowu-kebiao 的最新 Release 版本号与更新说明；点「去下载」时从 GitHub Release 下载 APK 到本机并校验签名，再交给系统安装器安装；不上传任何本地数据，自动检查可在「我的 → 关于」里关闭。</div></div>');
   const log = (window.KB && KB.requestLog) ? KB.requestLog() : '';
   const mask = openSheet(
     '<h3>连接白名单</h3>' +
@@ -1629,8 +1629,8 @@ const APP_QQ = '2899381628';
 function appVer() {
   try {
     const v = (window.KB && KB.appVersion) ? String(KB.appVersion()) : '';
-    return (v && v !== 'preview') ? v : '2.4.9';
-  } catch (e) { return '2.4.9'; }
+    return (v && v !== 'preview') ? v : '2.5.0';
+  } catch (e) { return '2.5.0'; }
 }
 function verParts(v) {
   const m = String(v || '').match(/(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
@@ -1684,7 +1684,7 @@ function openAboutSheet() {
       '<div class="set-row"><span>手动检查更新</span><button type="button" class="mini" id="checkUpdateBtn">检查更新</button></div>' +
     '</div>' +
     '<div class="upd-status" id="updStatus">当前版本 v' + esc(ver) + '</div>' +
-    '<div class="ab-foot">无后台服务器 · 课表数据直连学校教务系统，开发者接触不到你的任何数据。检查更新只访问 GitHub Releases 读取版本号和更新说明，不上传任何本地数据。</div>' +
+    '<div class="ab-foot">无后台服务器 · 课表数据直连学校教务系统，开发者接触不到你的任何数据。检查更新与下载更新包只访问 GitHub Releases，下载后校验签名再调起系统安装器，不上传任何本地数据。</div>' +
     '<div class="btns"><button class="ok" id="abClose">关闭</button></div>');
   const chk = mask.querySelector('#autoUpdateChk');
   chk.checked = S.autoUpdateCheck !== false;
@@ -1729,21 +1729,96 @@ function showUpdateSheet(r) {
   const ver = appVer();
   const tag = r && r.tag ? String(r.tag) : '新版本';
   const notes = fmtUpdateNotes(r && r.notes ? r.notes : '') || '修复已知问题并优化体验。';
-  const url = (r && r.apkUrl) ? r.apkUrl : ((r && r.page) ? r.page : UPDATE_PAGE);
-  const mask = openSheet(
+  updInfo = { tag: tag, apkUrl: (r && r.apkUrl) ? String(r.apkUrl) : '', page: (r && r.page) ? String(r.page) : UPDATE_PAGE };
+  openSheet(
     '<h3>发现新版本 ' + esc(tag) + '</h3>' +
     '<div class="muted" style="line-height:1.8">当前版本 v' + esc(ver) + ' → 最新版本 ' + esc(tag) + '</div>' +
     '<div class="upd-notes">' + esc(notes) + '</div>' +
-    '<div class="btns"><button class="cancel" id="updLater">稍后</button><button class="ok" id="updGo">去下载</button></div>');
-  mask.querySelector('#updLater').onclick = closeSheet;
-  mask.querySelector('#updGo').onclick = () => {
-    try {
-      if (window.KB && KB.openExternal) KB.openExternal(url);
-      else window.open(url, '_blank');
-    } catch (e) { toast('打开下载页失败'); }
-    closeSheet();
+    '<div class="upd-dl" id="updDl" hidden>' +
+      '<div class="upd-bar" id="updBar"><i id="updBarFill"></i></div>' +
+      '<div class="upd-dl-row" id="updDlRow"><span id="updDlMsg">准备下载…</span><b id="updDlPct"></b></div>' +
+    '</div>' +
+    '<div class="btns" id="updBtns"></div>');
+  setUpdButtons('download');
+}
+let updInfo = { tag: '', apkUrl: '', page: '' };
+function fmtSize(n) {
+  n = Number(n) || 0;
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+  if (n >= 1024) return Math.round(n / 1024) + ' KB';
+  return n + ' B';
+}
+function setUpdButtons(kind) {
+  const box = $('#updBtns');
+  if (!box) return;
+  if (kind === 'downloading') box.innerHTML = '<button class="cancel" id="updCancel">取消下载</button>';
+  else if (kind === 'ready') box.innerHTML = '<button class="cancel" id="updLater">稍后</button><button class="ok" id="updInstall">安装</button>';
+  else if (kind === 'retry') box.innerHTML = '<button class="cancel" id="updLater">稍后</button><button class="ok" id="updRetry">重试</button>';
+  else box.innerHTML = '<button class="cancel" id="updLater">稍后</button><button class="ok" id="updGo">去下载</button>';
+  const later = $('#updLater'); if (later) later.onclick = closeSheet;
+  const go = $('#updGo'); if (go) go.onclick = startUpdateDownload;
+  const retry = $('#updRetry'); if (retry) retry.onclick = startUpdateDownload;
+  const cancel = $('#updCancel'); if (cancel) cancel.onclick = () => {
+    const b = $('#updCancel'); if (b) { b.disabled = true; b.textContent = '正在取消…'; }
+    try { if (window.KB && KB.cancelUpdateDownload) KB.cancelUpdateDownload(); } catch (e) {}
+  };
+  const install = $('#updInstall'); if (install) install.onclick = () => {
+    try { if (window.KB && KB.installUpdate) KB.installUpdate(); } catch (e) { toast('调起安装失败'); }
   };
 }
+function setUpdDl(phase, ev) {
+  const box = $('#updDl');
+  if (!box) return;
+  box.hidden = false;
+  const bar = $('#updBar'), fill = $('#updBarFill'), row = $('#updDlRow'), msg = $('#updDlMsg'), pct = $('#updDlPct');
+  if (!bar || !fill || !row || !msg || !pct) return;
+  const p = ev ? Number(ev.percent) : 0;
+  row.className = 'upd-dl-row';
+  if (phase === 'start') {
+    bar.classList.remove('indet'); fill.style.width = '0%'; msg.textContent = '开始下载更新包…'; pct.textContent = '';
+  } else if (phase === 'progress') {
+    if (p >= 0 && !isNaN(p)) {
+      bar.classList.remove('indet'); fill.style.width = Math.max(0, Math.min(100, p)) + '%'; pct.textContent = Math.round(p) + '%';
+    } else {
+      bar.classList.add('indet'); pct.textContent = '';
+    }
+    msg.textContent = '已下载 ' + fmtSize(ev && ev.downloaded) + (ev && ev.total > 0 ? ' / ' + fmtSize(ev.total) : '');
+  } else if (phase === 'verify') {
+    bar.classList.remove('indet'); fill.style.width = '100%'; pct.textContent = '100%'; msg.textContent = '下载完成，正在校验安装包…';
+  } else if (phase === 'done') {
+    bar.classList.remove('indet'); fill.style.width = '100%'; pct.textContent = '100%'; row.className = 'upd-dl-row ok'; msg.textContent = '下载完成，正在调起安装…'; setUpdButtons('ready');
+  } else if (phase === 'installing') {
+    row.className = 'upd-dl-row ok'; msg.textContent = '已调起系统安装界面，请点击“安装”'; setUpdButtons('ready');
+  } else if (phase === 'permission') {
+    msg.textContent = '请在系统设置中允许“安装未知应用”，返回后自动安装'; setUpdButtons('ready');
+  } else if (phase === 'permission_denied') {
+    row.className = 'upd-dl-row bad'; msg.textContent = '未开启安装权限，可点击“安装”重新授权'; setUpdButtons('ready');
+  } else if (phase === 'cancelled') {
+    bar.classList.remove('indet'); fill.style.width = '0%'; pct.textContent = ''; msg.textContent = '已取消下载'; setUpdButtons('download');
+  } else if (phase === 'error') {
+    bar.classList.remove('indet'); fill.style.width = '0%'; row.className = 'upd-dl-row bad'; msg.textContent = (ev && ev.err) || '下载失败'; pct.textContent = ''; setUpdButtons('retry');
+  }
+}
+function startUpdateDownload() {
+  if (!updInfo.apkUrl) {
+    try {
+      if (window.KB && KB.openExternal) KB.openExternal(updInfo.page || UPDATE_PAGE);
+      else if (window.open) window.open(updInfo.page || UPDATE_PAGE, '_blank');
+    } catch (e) { toast('打开下载页失败'); }
+    closeSheet();
+    return;
+  }
+  if (!window.KB || typeof KB.downloadUpdate !== 'function') { toast('当前版本不支持应用内下载'); return; }
+  setUpdDl('start', null);
+  setUpdButtons('downloading');
+  try { KB.downloadUpdate(updInfo.apkUrl); } catch (e) { setUpdDl('error', { err: '启动下载失败：' + e }); }
+}
+window.KB_onUpdateDownload = function (ev) {
+  const phase = ev && ev.phase ? ev.phase : '';
+  if (!phase) return;
+  if ($('#updDl')) setUpdDl(phase, ev);
+  else if (phase === 'error') toast((ev && ev.err) || '下载更新失败');
+};
 window.KB_onUpdate = function (r) {
   const manual = updManual;
   updBusy = false; updManual = false;
@@ -2299,6 +2374,8 @@ if (!window.KB) {
     setReminders() {}, setRemindEnabled() {}, getRemindEnabled: () => true,
     testNotify() {}, appVersion: () => 'preview', vibrate() {},
     checkUpdate() { setTimeout(() => window.KB_onUpdate({ ok: false, err: '浏览器预览模式无法检查更新' }), 200); },
+    downloadUpdate() { setTimeout(() => window.KB_onUpdateDownload({ phase: 'error', err: '浏览器预览模式无法下载更新' }), 200); },
+    cancelUpdateDownload() {}, installUpdate() {},
     openExternal() {}
   };
 }
