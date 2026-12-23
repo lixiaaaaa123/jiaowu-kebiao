@@ -42,6 +42,7 @@
 
 - 最新版 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/latest>
 - 当前版本：**v2.5.1**（见 [Releases](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases)）
+- 开发日志：[CHANGELOG.md](CHANGELOG.md)（v1.0.0 – v2.5.1 全部 35 个版本）
 
 ## 技术栈
 
