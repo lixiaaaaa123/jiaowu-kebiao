@@ -245,6 +245,29 @@ public class Bridge {
         io.execute(() -> call("KB_onUpdate", UpdateClient.check(repo)));
     }
 
+    /** 应用内下载更新 APK；进度回调 window.KB_onUpdateDownload(json)。 */
+    @JavascriptInterface
+    public void downloadUpdate(String url) {
+        UpdateDownloader.start(ctx, url, json -> call("KB_onUpdateDownload", json));
+    }
+
+    /** 取消正在进行的更新下载。 */
+    @JavascriptInterface
+    public void cancelUpdateDownload() {
+        UpdateDownloader.cancel();
+    }
+
+    /** 安装已下载好的更新 APK（无权限时先跳到系统“安装未知应用”设置页）。 */
+    @JavascriptInterface
+    public void installUpdate() {
+        main.post(() -> UpdateDownloader.install(ctx, json -> call("KB_onUpdateDownload", json)));
+    }
+
+    /** 从“安装未知应用”设置页返回后继续安装。在主线程调用。 */
+    void onResumeInstall() {
+        UpdateDownloader.onResume(ctx, json -> call("KB_onUpdateDownload", json));
+    }
+
     /** 用系统浏览器打开 GitHub 下载页。仅允许 https://github.com/ 链接。 */
     @JavascriptInterface
     public void openExternal(String url) {
