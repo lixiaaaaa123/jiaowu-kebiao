@@ -6,7 +6,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const WEEK_HEAD_H = 30, WEEK_GAP = 2;
+  const WEEK_HEAD_H = 42, WEEK_GAP = 0;
 
   /* ---------- 作息模板（9/10/11/12 节，每所学校档案各存一份） ---------- */
   const PERIOD_TEMPLATES = [

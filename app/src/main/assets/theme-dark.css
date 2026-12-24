@@ -11,3 +11,12 @@ body[data-theme="dark"] .cx-tag.warn { color:#f0b45c; }
 body[data-theme="dark"] .mini.danger { background:#3a2224; }
 body[data-theme="dark"] .sheet .btns .del { background:#3a2224; }
 body[data-theme="dark"] .sheet .btns .cancel { background:#232936; }
+/* 深色课表：低饱和课程块 + 浅色文字 */
+body[data-theme="dark"] .g-course.c0 { background:rgba(91,140,255,.20); color:#a9c4ff; }
+body[data-theme="dark"] .g-course.c1 { background:rgba(139,92,246,.22); color:#cdb8ff; }
+body[data-theme="dark"] .g-course.c2 { background:rgba(236,72,153,.20); color:#ffb3d2; }
+body[data-theme="dark"] .g-course.c3 { background:rgba(245,158,11,.18); color:#ffd28a; }
+body[data-theme="dark"] .g-course.c4 { background:rgba(16,185,129,.18); color:#8be3c4; }
+body[data-theme="dark"] .g-course.c5 { background:rgba(6,182,212,.18); color:#9bdcf2; }
+body[data-theme="dark"] .g-course.c6 { background:rgba(20,184,166,.18); color:#97e3d6; }
+body[data-theme="dark"] .g-course.c7 { background:rgba(129,140,248,.20); color:#c3c9ff; }

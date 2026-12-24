@@ -18,6 +18,12 @@ const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 
 const dow = d => ((d.getDay() + 6) % 7) + 1; // 周一=1
 const fmtMD = d => (d.getMonth() + 1) + '月' + d.getDate() + '日';
 const fmtYMD = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+function fmtSyncTime(ts) {
+  try {
+    const d = new Date(ts);
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  } catch (e) { return ''; }
+}
 const WEEK_CN = ['一', '二', '三', '四', '五', '六', '日'];
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -229,7 +235,7 @@ function weatherCityBtnHTML() {
 function renderWeather() {
   const box = $('#weatherCard');
   if (!S.weatherOn) {
-    box.innerHTML = '<span class="muted">天气已关闭（默认关闭，不产生任何外部请求；可在「我的」里开启）</span>';
+    box.innerHTML = '<span class="muted">天气已关闭（默认关闭，不产生任何外部请求；可在「设置 → 外观与今日页」里开启）</span>';
     return;
   }
   const wc = S.weatherCity || (S.weatherCity = defaultWeatherCity());
@@ -397,7 +403,7 @@ function renderCdCard() {
   $('#cdCard').innerHTML = items.length ? items.map(i =>
     '<div class="cd-row"><div><div class="cd-name">' + esc(i.name) + '</div><div class="cd-date">' + i.date + ' · ' + i.tag + '</div></div>' +
     '<div class="cd-days">' + (i.days === 0 ? '今天' : i.days + '<small> 天</small>') + '</div></div>').join('')
-    : '<div class="muted">还没有倒数日，去「我的」页添加，考试会自动出现在这里</div>';
+    : '<div class="muted">还没有倒数日，去「设置 → 外观与今日页」添加，考试会自动出现在这里</div>';
 }
 
 /* ---------- 渲染：课表周视图（三页轨道：上一周 | 本周 | 下一周，只滑动课表区域） ---------- */
@@ -511,24 +517,28 @@ function layoutWeekExams(g, off, P, rowH, now) {
 }
 
 function weekGridHTML(off, P, now) {
-  const HEAD_H = WEEK_HEAD_H;
   const base = addDays(semStart(), (weekNo(now) - 1 + weekOffset + off) * 7);
   const w = weekNo(base);
-  let html = '<div class="g-head" style="grid-column:1;grid-row:1"></div>';
-  let todayCol = 0;
+  let html = '<div class="g-head g-head-corner" style="grid-column:1;grid-row:1"></div>';
   for (let d = 1; d <= 7; d++) {
     const date = addDays(base, d - 1);
     const isToday = fmtYMD(date) === fmtYMD(now);
-    if (isToday) todayCol = d;
     const dateTxt = (date.getMonth() + 1) + '/' + date.getDate();
     const headTxt = '周' + WEEK_CN[d - 1];
     html += '<div class="g-head' + (isToday ? ' today' : '') + '" style="grid-column:' + (d + 1) + ';grid-row:1">' +
-      (isToday ? '<span class="g-head-pill">' + headTxt + '<small>' + dateTxt + '</small></span>' : headTxt + '<small>' + dateTxt + '</small>') +
-      '</div>';
+      '<span class="g-head-day">' + headTxt + '</span><small>' + dateTxt + '</small></div>';
   }
-  if (todayCol) html += '<div class="g-todaybar" style="grid-column:' + (todayCol + 1) + ';grid-row:2 / -1"></div>';
   P.forEach((row, i) => {
-    html += '<div class="g-time" style="grid-row:' + (i + 2) + '">' + row[0].slice(0, 5) + '<br>' + row[1].slice(0, 5) + '</div>';
+    let part = '';
+    if (i > 0) {
+      const gapMin = toMin(row[0]) - toMin(P[i - 1][1]);
+      if (gapMin >= 90) {
+        const s = toMin(row[0]);
+        part = s < 12 * 60 ? '上午' : (s < 18 * 60 ? '下午' : '晚修');
+      }
+    }
+    html += '<div class="g-time" style="grid-row:' + (i + 2) + '">' + (part ? '<em>' + part + '</em>' : '') +
+      '<b>' + row[0].slice(0, 5) + '</b><span>' + row[1].slice(0, 5) + '</span></div>';
     for (let d = 1; d <= 7; d++) {
       html += '<button class="g-cell" data-day="' + d + '" data-p="' + (i + 1) + '" style="grid-column:' + (d + 1) + ';grid-row:' + (i + 2) + '"></button>';
     }
@@ -537,8 +547,8 @@ function weekGridHTML(off, P, now) {
     if (c.start > P.length) return;
     const span = Math.max(1, Math.min(c.len, P.length - c.start + 1));
     const nm = cleanCourseName(c.name);
-    const color = courseColor(nm);
-    html += '<button class="g-course' + (span > 1 ? ' long' : '') + '" data-id="' + c.id + '" style="grid-column:' + (c.day + 1) + ';grid-row:' + (c.start + 1) + ' / span ' + span + ';background:' + color + '">' +
+    const ci = courseTheme(nm);
+    html += '<button class="g-course c' + ci + (span >= 3 ? ' long' : '') + '" data-id="' + c.id + '" style="grid-column:' + (c.day + 1) + ';grid-row:' + (c.start + 1) + ' / span ' + span + '">' +
       '<b>' + esc(nm) + '</b><span>' + esc(c.room || '') + '</span></button>';
   });
   if (off === 0) html += '<div class="nowline" id="nowline" hidden></div>';
@@ -565,23 +575,26 @@ function renderWeek() {
   if (avail > 0) {
     const inner = avail - 12; // grid-wrap padding 6+6
     rowH = Math.floor((inner - WEEK_HEAD_H - P.length * WEEK_GAP) / P.length);
-    rowH = Math.max(26, Math.min(58, rowH));
+    rowH = Math.max(26, Math.min(96, rowH));
   }
   const rows = WEEK_HEAD_H + 'px repeat(' + P.length + ', ' + rowH + 'px)';
   [['#gridPrev', -1], ['#grid', 0], ['#gridNext', 1]].forEach(([sel, off]) => {
     const g = $(sel);
     if (!g) return;
-    g.classList.toggle('tight', rowH < 46);
+    g.classList.toggle('tight', rowH < 48);
     g.style.gridTemplateRows = rows;
     g.innerHTML = weekGridHTML(off, P, now);
     layoutWeekExams(g, off, P, rowH, now);
   });
   const w = weekNo(addDays(semStart(), (weekNo(now) - 1 + weekOffset) * 7));
-  $('#wLabel').textContent = '第 ' + w + ' 周' + (weekOffset === 0 ? '（本周）' : '');
+  $('#wLabel').textContent = '第 ' + w + ' 周';
+  const wNow = $('#wNow');
+  if (wNow) wNow.hidden = weekOffset === 0;
   const hint = $('#weekHint');
   if (hint) {
-    if (!S.courses.length) hint.innerHTML = '还没有课表 · 点空白格手动添加，或 <button type="button" class="link-btn" id="weekCxImport">从学习通导入课表</button>';
-    else hint.textContent = '点空白格添加课程 · 点课程块编辑或删除 · 左右滑动课表切换周';
+    const noCourses = !S.courses.length;
+    hint.hidden = !noCourses;
+    if (noCourses) hint.innerHTML = '还没有课表 · 点空白格手动添加，或 <button type="button" class="link-btn" id="weekCxImport">从学习通导入课表</button>';
   }
   // 当前时间线（只画在中间那页上）：当前周任何时间都显示，不隐藏；状态与今日页共用 dayState
   const line = $('#nowline');
@@ -596,6 +609,7 @@ function renderWeek() {
     }
   }
   resetWeekTrack();
+  renderTopbar();
 }
 
 // 翻到相邻周：dir = -1 上一周，+1 下一周（带滑动动画；页面不可见时直接切换）
@@ -682,21 +696,37 @@ function initWeekSwipe() {
   wrap.addEventListener('touchcancel', endSwipe, { passive: true });
 }
 
-/* ---------- 作息模板面板（课表页上方，默认折叠） ---------- */
+/* ---------- 作息模板面板（设置页折叠 + 课表页右上角快捷切换） ---------- */
 let tplOpen = false;
-function renderTemplatePanel() {
-  const fold = $('#tplFold');
-  if (!fold) return;
-  const cur = templateOf(S.season);
-  $('#tplCurrent').textContent = '当前：' + cur.label + ' · ' + cur.short;
-  $('#tplArrow').textContent = tplOpen ? '收起 ▴' : '展开 ▾';
-  $('#tplToggle').setAttribute('aria-expanded', tplOpen ? 'true' : 'false');
-  $('#tplBody').hidden = !tplOpen;
-  $('#tplOpts').innerHTML = PERIOD_TEMPLATES.map(t =>
+function templateOptsHTML(cur) {
+  return PERIOD_TEMPLATES.map(t =>
     '<button type="button" class="tpl-opt' + (t.id === cur.id ? ' on' : '') + '" data-tpl="' + t.id + '">' +
       '<div class="tpl-opt-top"><b>' + t.label + '</b><i>' + esc(t.tag) + '</i></div>' +
       '<div class="tpl-opt-sub">' + t.short + ' · ' + t.span + '</div>' +
     '</button>').join('');
+}
+function renderTemplatePanel() {
+  const cur = templateOf(S.season);
+  const wTpl = $('#wTplLabel');
+  if (wTpl) wTpl.textContent = cur.label.replace(/\s+/g, '');
+  const fold = $('#tplFold');
+  if (!fold) return;
+  $('#tplCurrent').textContent = '当前：' + cur.label + ' · ' + cur.short;
+  $('#tplArrow').textContent = tplOpen ? '收起 ▴' : '展开 ▾';
+  $('#tplToggle').setAttribute('aria-expanded', tplOpen ? 'true' : 'false');
+  $('#tplBody').hidden = !tplOpen;
+  $('#tplOpts').innerHTML = templateOptsHTML(cur);
+}
+function openWeekTemplateSheet() {
+  const cur = templateOf(S.season);
+  const mask = openSheet(
+    '<h3>切换作息模板</h3>' +
+    '<div class="muted" style="margin:-6px 0 12px;line-height:1.6">按学校作息节数选择，课表节次和时间会立即重排。</div>' +
+    '<div class="tpl-opts">' + templateOptsHTML(cur) + '</div>' +
+    '<div class="tpl-tip">切换后课表按新模板的节次和时间重排；超出新节数的课程会提示并压缩到末节。</div>');
+  mask.querySelectorAll('.tpl-opt').forEach(btn => {
+    btn.onclick = () => applyTemplate(btn.dataset.tpl);
+  });
 }
 function toggleTemplatePanel() {
   tplOpen = !tplOpen;
@@ -707,7 +737,7 @@ function applyTemplate(id) {
   const next = PERIODS[id] ? templateOf(id) : null;
   if (!next) return;
   if (id === S.season) {
-    tplOpen = false; renderTemplatePanel(); renderWeek();
+    tplOpen = false; closeSheet(); renderTemplatePanel(); renderWeek();
     toast('当前已是「' + next.label + '」模板');
     return;
   }
@@ -741,11 +771,11 @@ function applyTemplate(id) {
   mask.querySelector('#tplCancel').onclick = closeSheet;
   mask.querySelector('#tplOk').onclick = () => commit(true);
 }
-const PALETTE = ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#0f766e', '#6366f1'];
-function courseColor(name) {
+const COURSE_THEME_COUNT = 8;
+function courseTheme(name) {
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return PALETTE[h % PALETTE.length];
+  return h % COURSE_THEME_COUNT;
 }
 
 /* ---------- 渲染：成绩 ---------- */
@@ -859,21 +889,101 @@ function renderMe() {
     '<div class="cd-row"><div><div class="cd-name">' + esc(c.name) + '</div><div class="cd-date">' + c.date + '</div></div>' +
     '<button class="mini danger" data-cd="' + c.id + '">删除</button></div>').join('') : '<div class="muted" style="padding:6px 0">暂无倒数日</div>';
 
-  // 3) 顶栏
-  $('#tbTitle').textContent = '教务课表';
-  const cxImported = S.courses.some(c => c.source === 'chaoxing');
-  $('#tbSub').textContent = (ACTIVE ? ACTIVE.school : (cxImported ? '学习通导入' : '未添加学校')) + ' · 第三方工具';
+  // 3) 设置主页摘要 + 二级页数据
+  const setTxt = (sel, txt) => { const el = $(sel); if (el) el.textContent = txt; };
+  const themeNames = { default: '默认', dark: '深色', glass: '玻璃', ios: 'iOS' };
+  const syncTxt = S.lastSync ? fmtSyncTime(S.lastSync) : '';
+  let schoolSum;
+  if (ACTIVE) {
+    const st = ACTIVE.vendor === 'zf' ? (ACTIVE.hasPass ? '已绑定' : '未绑定账号')
+      : (isWebVendor(ACTIVE.vendor) ? '网页登录导入' : '手动档案');
+    schoolSum = ACTIVE.school + ' · ' + st + (syncTxt ? ' · 上次同步 ' + syncTxt : ' · 尚未同步');
+    if (cxCount) schoolSum += ' · 学习通 ' + cxCount + ' 条';
+  } else if (cxCount) {
+    schoolSum = '学习通课表 ' + cxCount + ' 条 · 未绑定教务';
+  } else {
+    schoolSum = '未添加学校';
+  }
+  setTxt('#sumSchool', schoolSum);
+  const sd = semStart();
+  setTxt('#sumSemester', '第 1 周 ' + fmtMD(sd) + ' 周' + WEEK_CN[dow(sd) - 1] + ' · ' + (S.remindOn ? '提前' + S.lead + '分钟提醒' : '提醒已关闭'));
+  setTxt('#sumAppearance', (themeNames[S.theme] || '默认') + '主题 · 天气' + (S.weatherOn ? '开启' : '关闭') + ' · 倒数日 ' + S.countdowns.length + ' 个');
+  setTxt('#sumTouch', (S.soundOn || S.vibrateOn)
+    ? ('音效' + (S.soundOn ? '开启' : '关闭') + ' · 震动' + (S.vibrateOn ? '开启' : '关闭'))
+    : '音效与震动均已关闭');
+  setTxt('#sumData', S.courses.length + ' 门课程 · ' + S.exams.length + ' 场考试 · ' + S.grades.length + ' 条成绩');
+  const ver = appVer();
+  setTxt('#sumAbout', '版本 ' + ver);
+  setTxt('#ver', ver);
+  setTxt('#abVer', ver);
+  setTxt('#abVer2', 'v' + ver);
+  const dataStats = $('#dataStats');
+  if (dataStats) {
+    dataStats.innerHTML =
+      '<div><b>' + S.courses.length + '</b><span>课程</span></div>' +
+      '<div><b>' + S.exams.length + '</b><span>考试</span></div>' +
+      '<div><b>' + S.grades.length + '</b><span>成绩</span></div>' +
+      '<div><b>' + S.countdowns.length + '</b><span>倒数日</span></div>';
+  }
+  const auck = $('#autoUpdateChk');
+  if (auck) auck.checked = S.autoUpdateCheck !== false;
+  const ups = $('#updStatus');
+  if (ups && (!ups.textContent.trim() || ups.textContent.indexOf('当前版本') === 0)) ups.textContent = '当前版本 v' + ver;
+  const pv = $('#privacyBody');
+  if (pv) pv.innerHTML = PRIVACY_TEXT;
+  const wb = $('#whitelistBody');
+  if (wb) wb.innerHTML = whitelistContentHtml();
+
+  // 4) 顶栏
+  renderTopbar();
+}
+
+/* 顶栏：课表页显示“本周课程”和整周摘要，其余页显示 App 名与学校状态 */
+function renderTopbar() {
+  const weekOn = $('#page-week').classList.contains('on');
+  document.body.classList.toggle('week-tab', weekOn);
+  const badge = $('#weekBadge');
+  if (badge) badge.style.display = weekOn ? 'none' : '';
+  if (weekOn) {
+    const now = new Date();
+    const base = addDays(semStart(), (weekNo(now) - 1 + weekOffset) * 7);
+    const w = weekNo(base);
+    const end = addDays(base, 6);
+    const list = S.courses.filter(c => inWeeks(c.weeks, w));
+    const periodsCount = list.reduce((n, c) => n + Math.max(1, c.len || 1), 0);
+    const range = (base.getMonth() + 1) + '月' + base.getDate() + '日 – ' + (end.getMonth() + 1) + '月' + end.getDate() + '日';
+    $('#tbTitle').textContent = weekOffset === 0 ? '本周课程' : '第 ' + w + ' 周课程';
+    $('#tbSub').textContent = '第 ' + w + ' 周 · ' + range + ' · ' + (list.length ? list.length + ' 次课 · ' + periodsCount + ' 节' : '本周无课');
+  } else {
+    $('#tbTitle').textContent = '教务课表';
+    const cxImported = S.courses.some(c => c.source === 'chaoxing');
+    $('#tbSub').textContent = (ACTIVE ? ACTIVE.school : (cxImported ? '学习通导入' : '未添加学校')) + ' · 第三方工具';
+  }
 }
 
 /* ---------- 弹窗 ---------- */
+let _sheetTimer = 0;
 function openSheet(html) {
   const root = $('#modalRoot');
+  clearTimeout(_sheetTimer);
   root.innerHTML = '<div class="mask"><div class="sheet">' + html + '</div></div>';
   const mask = root.firstElementChild;
+  void mask.offsetWidth;
+  mask.classList.add('sheet-in');
   mask.addEventListener('click', e => { if (e.target === mask) closeSheet(); });
   return mask;
 }
-function closeSheet() { $('#modalRoot').innerHTML = ''; }
+function closeSheet() {
+  const mask = $('#modalRoot .mask');
+  if (!mask || mask.classList.contains('sheet-out')) return;
+  mask.classList.remove('sheet-in');
+  mask.classList.add('sheet-out');
+  clearTimeout(_sheetTimer);
+  _sheetTimer = setTimeout(() => {
+    const cur = $('#modalRoot .mask');
+    if (cur && cur.classList.contains('sheet-out')) cur.remove();
+  }, 160);
+}
 
 function openCourseSheet(preset, editId) {
   const P = periods();
@@ -1262,7 +1372,7 @@ function openSchoolSheet(editId) {
   if (isZf) {
     initialOut = '<div class="muted">已绑定正方教务。如果改了网址，点「重新探测」重新识别；不改账号密码的话密码留空即可。</div>';
   } else if (isWeb) {
-    initialOut = '<div class="muted">已绑定网页登录导入（App 内登录，不保存密码）。不用填学号密码；保存后到「我的」页点「网页登录并读取课表」。</div>';
+    initialOut = '<div class="muted">已绑定网页登录导入（App 内登录，不保存密码）。不用填学号密码；保存后到「设置 → 学校与教务」点「网页登录并读取课表」。</div>';
   } else if (p) {
     initialOut = '<div class="muted">当前是手动档案、只存在本机。填教务入口网址后点「探测教务系统」，识别到正方新版可自动同步，其他学校也能用网页登录导入（App 内登录后读取课表）。</div>';
   } else {
@@ -1274,6 +1384,7 @@ function openSchoolSheet(editId) {
     '<div class="f-row"><label>教务系统网址（正方登录页，或学校教务 / 统一认证入口网址，不是学校官网首页）</label><input id="sUrl" value="' + esc(p ? p.base : '') + '" placeholder="如：http://xjw.xxx.edu.cn 或 https://ssfw.scuec.edu.cn/ssfw/index.do"></div>' +
     '<button class="primary" id="sProbe">' + (isZf || isWeb ? '重新探测' : '探测教务系统') + '</button>' +
     '<div id="probeOut" class="probe-out">' + initialOut + '</div>' +
+    '<div class="cx-note">保存后请到「设置 → 学期与提醒」按该校校历填写开学日期（第 1 周周一）；填错会让周次整体错位。</div>' +
     '<div id="accFields"' + (isZf ? '' : ' hidden') + '>' +
       '<div class="f-row" style="margin-top:12px"><label>学号</label><input id="sUser" value="' + esc(p ? p.user : '') + '" placeholder="教务系统学号"></div>' +
       '<div class="f-row"><label>教务密码</label><input type="password" id="sPass" placeholder="' + (p && p.hasPass ? '已保存，留空则不修改' : '教务系统密码') + '"></div>' +
@@ -1379,11 +1490,11 @@ window.KB_onProbe = function (r) {
     if (isPreset) {
       out.innerHTML = '<div class="ok">✓ 识别为中南民族大学（统一身份认证 + 教务网页登录导入）</div>' +
         '<div class="muted">该校教务走统一身份认证，不支持账号密码自动同步，App 不收集也不保存你的密码。</div>' +
-        '<div class="muted">点「保存」后，在「我的」页点「网页登录并读取课表」：在 App 内登录 → 打开课表查询页 → 点「读取本页课表」。</div>';
+        '<div class="muted">点「保存」后，在「设置 → 学校与教务」点「网页登录并读取课表」：在 App 内登录 → 打开课表查询页 → 点「读取本页课表」。</div>';
     } else {
       out.innerHTML = '<div class="ok">✓ 可用网页登录导入（App 内打开学校页面，不保存密码）</div>' +
         (r.base ? '<div class="muted">教务入口：' + esc(hostOfUrl(r.base) || r.base) + '</div>' : '') +
-        '<div class="muted">App 不自动填账号密码：点「保存」后回「我的」页点「网页登录并读取课表」，在官方网页里自己登录并打开「课表查询 / 我的课表」，再点「读取本页课表」。</div>' +
+        '<div class="muted">App 不自动填账号密码：点「保存」后到「设置 → 学校与教务」点「网页登录并读取课表」，在官方网页里自己登录并打开「课表查询 / 我的课表」，再点「读取本页课表」。</div>' +
         '<div class="muted">入口最好填教务系统首页或能跳转到统一认证的教务地址，不要填单独的登录页（登录后可能不会自动跳回教务）。</div>';
     }
     acc.hidden = true;
@@ -1460,7 +1571,7 @@ function openPrivacySheet(first) {
   });
 }
 
-function openWhitelistSheet() {
+function whitelistContentHtml() {
   const items = [];
   PROFILES.forEach(pr => {
     if (pr.vendor === 'zf' && pr.base) {
@@ -1482,16 +1593,19 @@ function openWhitelistSheet() {
   items.push('<div class="wl-item"><b>学习通官方登录页与课表 kb.chaoxing.com（仅主动导入时）</b>' +
     '<div class="muted">点「登录学习通并自动导入」时打开超星官方登录页（passport2.chaoxing.com 等超星域名），登录后由本机读取你的课表；或粘贴课表分享链接直接读取公开课表。登录会话仅保存在本机，不上传账号密码、Cookie 或本地课表。</div></div>');
   items.push('<div class="wl-item"><b>天气接口 api.open-meteo.com（默认关闭）</b>' +
-    '<div class="muted">仅在「我的」里手动开启后才请求；关闭时 App 不发生任何天气请求。</div></div>');
+    '<div class="muted">仅在「设置 → 外观与今日页」里手动开启后才请求；关闭时 App 不发生任何天气请求。</div></div>');
   items.push('<div class="wl-item"><b>GitHub 更新检查与下载（默认开启）</b>' +
-    '<div class="muted">打开 App 或点「检查更新」时读取公开仓库 lixiaaaaa123/jiaowu-kebiao 的最新 Release 版本号与更新说明；点「去下载」时从 GitHub Release 下载 APK 到本机并校验签名，再交给系统安装器安装；不上传任何本地数据，自动检查可在「我的 → 关于」里关闭。</div></div>');
+    '<div class="muted">打开 App 或点「检查更新」时读取公开仓库 lixiaaaaa123/jiaowu-kebiao 的最新 Release 版本号与更新说明；点「去下载」时从 GitHub Release 下载 APK 到本机并校验签名，再交给系统安装器安装；不上传任何本地数据，自动检查可在「设置 → 关于」里关闭。</div></div>');
   const log = (window.KB && KB.requestLog) ? KB.requestLog() : '';
+  return '<div>' + items.join('') + '</div>' +
+    '<div class="wl-title">最近一次同步实际请求的地址</div>' +
+    '<pre class="wl-log">' + esc(log || '（尚未同步过）') + '</pre>';
+}
+function openWhitelistSheet() {
   const mask = openSheet(
     '<h3>连接白名单</h3>' +
     '<div class="muted" style="line-height:1.8">本 App 没有后台服务器，开发者接触不到你的数据。代码里全部的对外连接只有下面这些：</div>' +
-    '<div style="margin-top:8px">' + items.join('') + '</div>' +
-    '<div class="wl-title">最近一次同步实际请求的地址</div>' +
-    '<pre class="wl-log">' + esc(log || '（尚未同步过）') + '</pre>' +
+    whitelistContentHtml() +
     '<div class="btns"><button class="ok" id="wlClose">关闭</button></div>');
   mask.querySelector('#wlClose').onclick = closeSheet;
 }
@@ -2089,14 +2203,63 @@ function loadDemo() {
 }
 
 /* ---------- 路由与事件 ---------- */
+let settingsView = 'root';
+let settingsStack = [];
+let settingsScroll = { root: 0 };
+function showSettingsView(key) {
+  key = key || 'root';
+  if (key !== 'root' && !document.getElementById('setSub-' + key)) key = 'root';
+  if (settingsView !== key) settingsScroll[settingsView] = $('#main').scrollTop;
+  settingsView = key;
+  $$('#page-me .set-view').forEach(v => v.classList.toggle('on', v.id === (key === 'root' ? 'setRoot' : 'setSub-' + key)));
+  if (key === 'whitelist') {
+    const wb = $('#whitelistBody');
+    if (wb) wb.innerHTML = whitelistContentHtml();
+  }
+  $('#main').scrollTop = settingsScroll[key] || 0;
+}
+function openSettingsSub(key) {
+  if (!key || !document.getElementById('setSub-' + key) || settingsView === key) return;
+  if (settingsView === 'root') settingsStack = [key];
+  else settingsStack.push(key);
+  showSettingsView(key);
+}
+function goSettingsBack() {
+  if (settingsView === 'root') return;
+  settingsStack.pop();
+  showSettingsView(settingsStack.length ? settingsStack[settingsStack.length - 1] : 'root');
+}
+window.KB_onAndroidBack = function () {
+  const mask = document.querySelector('#modalRoot .mask');
+  if (mask && !mask.classList.contains('sheet-out')) { closeSheet(); return true; }
+  const me = $('#page-me');
+  if (me && me.classList.contains('on') && settingsView !== 'root') { goSettingsBack(); return true; }
+  return false;
+};
+const TAB_ORDER = ['today', 'week', 'grade', 'exam', 'me'];
 function showTab(t) {
+  const oldBtn = $('#tabbar button.on');
+  const prev = oldBtn ? oldBtn.dataset.tab : '';
+  const from = TAB_ORDER.indexOf(prev), to = TAB_ORDER.indexOf(t);
+  const dir = from >= 0 && to < from ? -1 : 1;
   $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  $$('.page').forEach(p => p.classList.toggle('on', p.id === 'page-' + t));
+  $$('.page').forEach(p => {
+    const on = p.id === 'page-' + t;
+    p.classList.toggle('on', on);
+    p.classList.remove('page-enter');
+    if (on) {
+      p.style.setProperty('--page-x', (t === prev ? 0 : dir * 8) + 'px');
+      void p.offsetWidth;
+      if (t !== prev) p.classList.add('page-enter');
+    }
+  });
   $('#main').classList.toggle('week-fit', t === 'week');
   $('#main').scrollTop = 0;
+  document.body.classList.toggle('week-tab', t === 'week');
   if (t === 'week') renderWeek();
   if (t === 'today') renderToday();
-  if (t === 'me') renderMe();
+  if (t === 'me') { settingsStack = []; settingsView = 'root'; settingsScroll = { root: 0 }; showSettingsView('root'); renderMe(); }
+  renderTopbar();
 }
 function renderAll() {
   document.body.dataset.theme = S.theme;
@@ -2136,6 +2299,7 @@ function bindEvents() {
   $('#wPrev').onclick = () => slideWeek(-1);
   $('#wNext').onclick = () => slideWeek(1);
   $('#wNow').onclick = () => { if (weekOffset !== 0) { weekOffset = 0; renderWeek(); } };
+  $('#wTplBtn').onclick = openWeekTemplateSheet;
   $('#tplToggle').onclick = toggleTemplatePanel;
   $('#tplOpts').addEventListener('click', e => {
     const b = e.target.closest('.tpl-opt');
@@ -2176,7 +2340,7 @@ function bindEvents() {
     }
     switchSchool(id);
   });
-  // 学习通导入入口（我的页主入口 + 今日/课表空状态辅助入口）
+  // 学习通导入入口（设置页主入口 + 今日/课表空状态辅助入口）
   $('#cxImportBtn').onclick = openChaoxingSheet;
   $('#clearCxBtn').onclick = confirmClearChaoxing;
   $('#todayList').addEventListener('click', e => {
@@ -2185,15 +2349,18 @@ function bindEvents() {
   $('#weekHint').addEventListener('click', e => {
     if (e.target.closest('#weekCxImport')) openChaoxingSheet();
   });
+  // 设置主页与二级页导航
+  $$('#setRoot .set-item').forEach(b => b.onclick = () => openSettingsSub(b.dataset.sub));
+  $$('.set-back').forEach(b => b.onclick = goSettingsBack);
   // 同步与设置
   $('#syncBtn').onclick = () => doSync(true);
   $('#autoSync').onchange = e => { S.autoSync = e.target.checked; save(); };
   $('#semStart').onchange = e => { if (e.target.value) { S.semesterStart = e.target.value; save(); renderAll(); pushReminders(); toast('开学日期已更新'); } };
-  $('#remindOn').onchange = e => { S.remindOn = e.target.checked; save(); pushReminders(); toast(S.remindOn ? '上课提醒已开启' : '上课提醒已关闭'); };
-  $('#lead').onchange = e => { S.lead = +e.target.value; save(); pushReminders(); };
+  $('#remindOn').onchange = e => { S.remindOn = e.target.checked; save(); renderMe(); pushReminders(); toast(S.remindOn ? '上课提醒已开启' : '上课提醒已关闭'); };
+  $('#lead').onchange = e => { S.lead = +e.target.value; save(); renderMe(); pushReminders(); };
   $('#testNotify').onclick = () => { if (window.KB) KB.testNotify(); toast('已发送测试通知'); };
-  $('#soundOn').onchange = e => { S.soundOn = e.target.checked; save(); if (S.soundOn) tapFeedback(); toast(S.soundOn ? '按键音效已开启' : '按键音效已关闭'); };
-  $('#vibrateOn').onchange = e => { S.vibrateOn = e.target.checked; save(); if (S.vibrateOn) tapFeedback(); toast(S.vibrateOn ? '按键震动已开启' : '按键震动已关闭'); };
+  $('#soundOn').onchange = e => { S.soundOn = e.target.checked; save(); renderMe(); if (S.soundOn) tapFeedback(); toast(S.soundOn ? '按键音效已开启' : '按键音效已关闭'); };
+  $('#vibrateOn').onchange = e => { S.vibrateOn = e.target.checked; save(); renderMe(); if (S.vibrateOn) tapFeedback(); toast(S.vibrateOn ? '按键震动已开启' : '按键震动已关闭'); };
   // 全局按键反馈：点按钮/卡片/开关时发一声短促的“嗒”并轻震一下
   document.addEventListener('click', e => {
     const t = e.target;
@@ -2202,13 +2369,23 @@ function bindEvents() {
     if (!el || el.disabled) return;
     tapFeedback();
   }, true);
-  $('#weatherOn').onchange = e => { S.weatherOn = e.target.checked; save(); renderWeather(); toast(S.weatherOn ? '天气已开启：可在今日页天气卡片手动选择城市' : '天气已关闭：不再发出任何天气请求'); };
+  $('#weatherOn').onchange = e => { S.weatherOn = e.target.checked; save(); renderMe(); renderWeather(); toast(S.weatherOn ? '天气已开启：可在今日页天气卡片手动选择城市' : '天气已关闭：不再发出任何天气请求'); };
   $('#weatherCard').addEventListener('click', e => {
     if (e.target.closest('#wCityBtn')) openWeatherCitySheet();
   });
-  $('#privacyBtn').onclick = () => openPrivacySheet(false);
-  $('#whitelistBtn').onclick = openWhitelistSheet;
-  $('#aboutBtn').onclick = openAboutSheet;
+  $('#privacyBtn').onclick = () => openSettingsSub('privacy');
+  $('#privacyWlBtn').onclick = () => openSettingsSub('whitelist');
+  $('#whitelistBtn').onclick = () => openSettingsSub('whitelist');
+  const abCopy = $('#abCopyQq');
+  if (abCopy) abCopy.onclick = () => copyText(APP_QQ, '已复制反馈 QQ：' + APP_QQ);
+  const auck = $('#autoUpdateChk');
+  if (auck) auck.onchange = () => {
+    S.autoUpdateCheck = !!auck.checked;
+    save();
+    toast(S.autoUpdateCheck ? '自动检查更新已开启' : '自动检查更新已关闭');
+  };
+  const cub = $('#checkUpdateBtn');
+  if (cub) cub.onclick = () => checkUpdate(true);
   $$('#themePick button').forEach(b => b.onclick = () => { S.theme = b.dataset.t; save(); document.body.dataset.theme = S.theme; renderMe(); });
   $('#addCd').onclick = openCdSheet;
   $('#cdList').addEventListener('click', e => {

@@ -1,6 +1,6 @@
 body[data-theme="glass"] {
   --bg:#dfe9f5; --card:rgba(255,255,255,.62); --text:#20304a; --muted:#6d7f99;
-  --line:rgba(255,255,255,.75); --accent:#3b6fd4; --accent-soft:rgba(255,255,255,.7);
+  --line:rgba(255,255,255,.75); --grid-line:rgba(38,66,120,.16); --accent:#3b6fd4; --accent-soft:rgba(255,255,255,.7);
   --today-bg:linear-gradient(180deg,rgba(59,111,212,.16) 0%,rgba(59,111,212,.06) 100%);
   --today-border:rgba(59,111,212,.35);
   --head:rgba(38,66,120,.82); --head-text:#fff;
@@ -8,8 +8,8 @@ body[data-theme="glass"] {
   background:linear-gradient(160deg,#cfe0f4 0%,#e7ecf7 45%,#f6e9f2 100%) fixed;
 }
 body[data-theme="glass"] .card, body[data-theme="glass"] .tl-item, body[data-theme="glass"] .gr-row,
-body[data-theme="glass"] .ex-card, body[data-theme="glass"] .grid-wrap, body[data-theme="glass"] .wbtn,
-body[data-theme="glass"] #tabbar, body[data-theme="glass"] .chips button {
+body[data-theme="glass"] .ex-card, body[data-theme="glass"] .grid-wrap, body[data-theme="glass"] .week-pill,
+body[data-theme="glass"] .week-tpl, body[data-theme="glass"] #tabbar, body[data-theme="glass"] .chips button {
   backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
   border:1px solid rgba(255,255,255,.6);
 }
