@@ -176,6 +176,28 @@ public final class Store {
         return "";
     }
 
+    /** 网页登录成功后，把当前正方档案的 apiRoot 更新为登录落点推导出的实际地址（保留密码密文）。 */
+    public static void updateActiveApiRoot(Context ctx, String apiRoot) {
+        String root = apiRoot == null ? "" : apiRoot.trim();
+        if (root.isEmpty()) return;
+        try {
+            JSONArray a = arr(ctx);
+            String id = prefs(ctx).getString(K_ACTIVE, "");
+            boolean changed = false;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null || !id.equals(o.optString("id"))) continue;
+                if (!"zf".equals(o.optString("vendor"))) continue;
+                if (!root.equals(o.optString("apiRoot"))) {
+                    o.put("apiRoot", root);
+                    changed = true;
+                }
+                break;
+            }
+            if (changed) prefs(ctx).edit().putString(K_PROFILES, a.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
     /** 保存（新增或更新）一个学校档案，并设为当前学校。返回当前档案 JSON。 */
     public static String saveProfile(Context ctx, String json) {
         try {

@@ -13,6 +13,10 @@ import android.webkit.WebView;
 
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -74,32 +78,55 @@ public class Bridge {
 
     @JavascriptInterface
     public void syncNow() {
-        io.execute(() -> {
-            String json;
+        // CookieManager 在主线程读取，避免 WebView Cookie 线程限制；网络请求仍放到 io 线程。
+        main.post(() -> {
+            String webCk = "";
             try {
-                String ap = Store.activeProfileJson(ctx);
-                if (ap.isEmpty()) {
-                    json = err("还没添加学校");
-                } else {
-                    JSONObject p = new JSONObject(ap);
-                    String vendor = p.optString("vendor");
-                    if ("web".equals(vendor) || "scuec".equals(vendor)) {
-                        json = err("该学校是网页登录导入，请点「网页登录并读取课表」");
-                    } else if (!"zf".equals(vendor)) {
-                        json = err("该学校是手动档案，未绑定教务账号");
-                    } else {
-                        String[] cred = Store.loadActiveCred(ctx);
-                        if (cred == null) {
-                            json = err("未绑定教务账号，请点「编辑」填写学号和密码");
-                        } else {
-                            json = JwClient.sync(p.optString("apiRoot"), p.optString("ssoUrl"), cred[0], cred[1]);
-                        }
+                String ap0 = Store.activeProfileJson(ctx);
+                if (!ap0.isEmpty()) {
+                    JSONObject p0 = new JSONObject(ap0);
+                    if ("zf".equals(p0.optString("vendor"))
+                            && JwClient.needsWebLogin(p0.optString("apiRoot"), p0.optString("ssoUrl"))) {
+                        webCk = webCookiesForProfile(p0);
                     }
                 }
-            } catch (Exception e) {
-                json = err(e.toString());
-            }
-            call("KB_onSync", json);
+            } catch (Exception ignored) {}
+            final String ck = webCk;
+            io.execute(() -> {
+                String json;
+                try {
+                    String ap = Store.activeProfileJson(ctx);
+                    if (ap.isEmpty()) {
+                        json = err("还没添加学校");
+                    } else {
+                        JSONObject p = new JSONObject(ap);
+                        String vendor = p.optString("vendor");
+                        if ("web".equals(vendor) || "scuec".equals(vendor)) {
+                            json = err("该学校是网页登录导入，请点「网页登录并读取课表」");
+                        } else if (!"zf".equals(vendor)) {
+                            json = err("该学校是手动档案，未绑定教务账号");
+                        } else if (JwClient.needsWebLogin(p.optString("apiRoot"), p.optString("ssoUrl"))) {
+                            // 柳职大：新版统一身份认证带动态 JS 校验，先复用 WebView 里保存的教务会话；
+                            // 没有会话或会话过期时让前端打开 App 内网页登录。
+                            if (ck == null || ck.isEmpty()) {
+                                json = needWebLogin("柳职大已启用新版统一身份认证，请点「立即同步教务」在网页里登录一次");
+                            } else {
+                                json = JwClient.syncWithCookies(p.optString("apiRoot"), ck);
+                            }
+                        } else {
+                            String[] cred = Store.loadActiveCred(ctx);
+                            if (cred == null) {
+                                json = err("未绑定教务账号，请点「编辑」填写学号和密码");
+                            } else {
+                                json = JwClient.sync(p.optString("apiRoot"), p.optString("ssoUrl"), cred[0], cred[1]);
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    json = err(e.toString());
+                }
+                call("KB_onSync", json);
+            });
         });
     }
 
@@ -121,16 +148,26 @@ public class Bridge {
                 }
                 JSONObject p = new JSONObject(ap);
                 String vendor = p.optString("vendor");
-                if (!"web".equals(vendor) && !"scuec".equals(vendor)) {
+                boolean pageWeb = "web".equals(vendor) || "scuec".equals(vendor);
+                boolean zfWeb = "zf".equals(vendor)
+                        && JwClient.needsWebLogin(p.optString("apiRoot"), p.optString("ssoUrl"));
+                if (!pageWeb && !zfWeb) {
                     call("KB_onWebImport", "{\"ok\":false,\"err\":\"当前学校不是网页登录导入档案\"}");
                     return;
                 }
-                String entry = p.optString("base", "").trim();
+                String entry = zfWeb ? p.optString("ssoUrl", "").trim() : p.optString("base", "").trim();
+                if (zfWeb && entry.isEmpty()) {
+                    String base = p.optString("base", "").trim();
+                    while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+                    if (!base.isEmpty()) entry = base + "/sso/jziotlogin";
+                }
                 if (entry.isEmpty()) {
                     call("KB_onWebImport", "{\"ok\":false,\"err\":\"该学校还没填教务入口网址，请点「编辑」补上\"}");
                     return;
                 }
-                ((MainActivity) ctx).openWebLogin(p.optString("school", ""), entry);
+                ((MainActivity) ctx).openWebLogin(p.optString("school", ""), entry,
+                        zfWeb ? "zf_cookie" : "page",
+                        zfWeb ? p.optString("apiRoot", "") : "");
             } catch (Exception e) {
                 call("KB_onWebImport", "{\"ok\":false,\"err\":\"" + esc(e.toString()) + "\"}");
             }
@@ -150,6 +187,82 @@ public class Bridge {
             out = "{\"ok\":false,\"err\":\"页面解析结果为空\"}";
         }
         call("KB_onWebImport", out);
+    }
+
+    /** 柳职大新版统一身份认证：WebView 登录完成后用教务 Cookie 同步。在主线程调用。 */
+    void finishJwWebLogin(String json) {
+        String out = json == null ? "" : json.trim();
+        try {
+            JSONObject r = new JSONObject(out);
+            if (r.optBoolean("ok") && "zf_cookie".equals(r.optString("type"))) {
+                final String root = r.optString("apiRoot", "").trim();
+                final String cookies = r.optString("cookies", "");
+                Store.updateActiveApiRoot(ctx, root);
+                io.execute(() -> call("KB_onSync", JwClient.syncWithCookies(root, cookies)));
+                return;
+            }
+        } catch (Exception e) {
+            out = "{\"ok\":false,\"err\":\"网页登录结果格式异常\"}";
+        }
+        if (out.isEmpty()) out = "{\"ok\":false,\"err\":\"网页登录结果为空\"}";
+        call("KB_onSync", out);
+    }
+
+    /** 读取当前学校档案在 WebView 里保存的教务会话 Cookie（拼成 Cookie 请求头）。在主线程调用。 */
+    private static String webCookiesForProfile(JSONObject p) {
+        try {
+            List<String> urls = new ArrayList<>();
+            addCookieUrls(urls, p.optString("apiRoot", ""));
+            addCookieUrls(urls, p.optString("base", ""));
+            CookieManager cm = CookieManager.getInstance();
+            Map<String, String> jar = new LinkedHashMap<>();
+            for (String u : urls) {
+                try { mergeCookieHeader(jar, cm.getCookie(u)); } catch (Throwable ignored) {}
+            }
+            return joinCookies(jar);
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
+    /** 把一个地址、它的源站、以及 http/https 对应版本都加入 Cookie 查询列表（WebView Cookie 按域/路径存）。 */
+    static void addCookieUrls(List<String> out, String raw) {
+        String u = raw == null ? "" : raw.trim();
+        if (u.isEmpty()) return;
+        if (!out.contains(u)) out.add(u);
+        try {
+            java.net.URL url = new java.net.URL(u);
+            String scheme = url.getProtocol();
+            String authority = url.getAuthority();
+            if (authority == null || authority.isEmpty()) return;
+            String origin = scheme + "://" + authority;
+            if (!out.contains(origin)) out.add(origin);
+            if (!out.contains(origin + "/")) out.add(origin + "/");
+            String other = "https".equalsIgnoreCase(scheme) ? "http://" + authority : "https://" + authority;
+            if (!out.contains(other)) out.add(other);
+            if (!out.contains(other + "/")) out.add(other + "/");
+        } catch (Exception ignored) {}
+    }
+
+    static void mergeCookieHeader(Map<String, String> jar, String header) {
+        if (header == null || header.trim().isEmpty()) return;
+        for (String part : header.split(";")) {
+            String kv = part == null ? "" : part.trim();
+            int eq = kv.indexOf('=');
+            if (eq <= 0) continue;
+            String k = kv.substring(0, eq).trim();
+            if (!k.isEmpty()) jar.put(k, kv.substring(eq + 1).trim());
+        }
+    }
+
+    static String joinCookies(Map<String, String> jar) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> en : jar.entrySet()) {
+            if (en.getKey() == null || en.getKey().isEmpty()) continue;
+            if (sb.length() > 0) sb.append("; ");
+            sb.append(en.getKey()).append('=').append(en.getValue() == null ? "" : en.getValue());
+        }
+        return sb.toString();
     }
 
     /** 用户取消网页登录导入。在主线程调用。 */
@@ -311,6 +424,18 @@ public class Bridge {
             if (web != null) web.evaluateJavascript(
                     "window." + fn + "(" + jsonArg + "," + JSONObject.quote(arg2 == null ? "" : arg2) + ")", null);
         });
+    }
+
+    private static String needWebLogin(String msg) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", false);
+            o.put("needWebLogin", true);
+            o.put("err", msg == null ? "" : msg);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"ok\":false,\"needWebLogin\":true,\"err\":\"请打开网页登录一次\"}";
+        }
     }
 
     private static String err(String msg) {

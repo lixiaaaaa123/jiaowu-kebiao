@@ -58,6 +58,16 @@ public final class JwClient {
         loadDnsCache();
     }
 
+    /**
+     * 柳职大（zfjw.lzzy.net / authserver.lzzy.net）统一身份认证已升级为新版 IAM 并带动态 JS 风控，
+     * 普通 HTTP 会直接 412；改用 App 内 WebView 登录后复用正方数据接口。
+     */
+    public static boolean needsWebLogin(String apiRoot, String ssoUrl) {
+        String t = ((apiRoot == null ? "" : apiRoot) + " " + (ssoUrl == null ? "" : ssoUrl))
+                .toLowerCase(java.util.Locale.ROOT);
+        return t.contains("lzzy.net") || t.contains("lzzy.edu.cn");
+    }
+
     private static synchronized void log(String s) { lastLog = lastLog + s + "\n"; }
     private static synchronized void req(String m, String url) { reqLog = reqLog + m + " " + url + "\n"; }
 
@@ -433,63 +443,7 @@ public final class JwClient {
             }
             if (err != null) { log("登录失败: " + err); return fail(err); }
             log("登录成功");
-
-            int[] term = currentTerm();
-            String xnm = String.valueOf(term[0]);
-            String xqm = String.valueOf(term[1]);
-
-            // 登录完成后：课表 / 成绩 / 考试 三个接口并行拉取；成绩、考试失败不拖垮课表。
-            final String fRoot = root;
-            final String fXnm = xnm;
-            final String fXqm = xqm;
-            final Map<String, String> baseCookies = new LinkedHashMap<>(cookies);
-            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(3);
-            java.util.concurrent.Future<String> kbF = pool.submit(new java.util.concurrent.Callable<String>() {
-                @Override public String call() throws Exception {
-                    return fetchKb(fRoot, fXnm, fXqm, new LinkedHashMap<>(baseCookies));
-                }
-            });
-            java.util.concurrent.Future<String> cjF = pool.submit(new java.util.concurrent.Callable<String>() {
-                @Override public String call() {
-                    try {
-                        return fetchCj(fRoot, fXnm, fXqm, new LinkedHashMap<>(baseCookies));
-                    } catch (Throwable e) {
-                        log("成绩获取失败（不影响课表）: " + e);
-                        return "{}";
-                    }
-                }
-            });
-            java.util.concurrent.Future<String> ksF = pool.submit(new java.util.concurrent.Callable<String>() {
-                @Override public String call() {
-                    try {
-                        return fetchKs(fRoot, fXnm, fXqm, new LinkedHashMap<>(baseCookies));
-                    } catch (Throwable e) {
-                        log("考试获取失败（不影响课表）: " + e);
-                        return "{}";
-                    }
-                }
-            });
-            String kb, cj, ks;
-            try {
-                kb = kbF.get();
-                try { cj = cjF.get(); } catch (Throwable t) { cj = "{}"; }
-                try { ks = ksF.get(); } catch (Throwable t) { ks = "{}"; }
-            } catch (java.util.concurrent.ExecutionException ee) {
-                Throwable cause = ee.getCause();
-                if (cause instanceof Exception) throw (Exception) cause;
-                throw ee;
-            } finally {
-                pool.shutdownNow();
-            }
-
-            JSONObject out = new JSONObject();
-            out.put("ok", true);
-            out.put("xnm", xnm);
-            out.put("xqm", xqm);
-            out.put("kb", safeObj(kb));
-            out.put("cj", safeObj(cj));
-            out.put("ks", safeObj(ks));
-            return out.toString();
+            return fetchAll(root, cookies, false);
         } catch (java.net.UnknownHostException e) {
             log("DNS异常: " + e);
             String host = lastHost();
@@ -507,6 +461,130 @@ public final class JwClient {
             int qm = lastReq.indexOf('?');
             if (qm > 0) lastReq = lastReq.substring(0, qm);
             return fail("同步异常：" + e + (lastReq.isEmpty() ? "" : "（卡在 " + lastReq + "）"));
+        }
+    }
+
+    /** WebView 网页登录成功后的同步：不保存密码，用 WebView 里拿到的教务 Cookie 复用正方数据接口。 */
+    public static String syncWithCookies(String apiRoot, String cookieHeader) {
+        Map<String, String> cookies = parseCookieHeader(cookieHeader);
+        lastLog = "";
+        reqLog = "";
+        String root = apiRoot == null ? "" : apiRoot.trim();
+        while (root.endsWith("/")) root = root.substring(0, root.length() - 1);
+        try {
+            if (root.isEmpty()) return fail("未配置教务地址");
+            if (cookies.isEmpty()) return failNeedWebLogin("还没拿到教务登录状态，请在网页里登录一次");
+            log("登录方式: 网页登录（新版统一身份认证）");
+            return fetchAll(root, cookies, true);
+        } catch (java.net.UnknownHostException e) {
+            log("DNS异常: " + e);
+            String host = lastHost();
+            return fail("域名解析失败：当前网络没解析出" + (host.isEmpty() ? "学校域名" : " " + host)
+                    + "。请切换 Wi-Fi / 4G / 5G，或开关一次飞行模式后，点「立即同步教务」重试");
+        } catch (java.net.SocketTimeoutException e) {
+            log("超时: " + e);
+            return fail("连接学校服务器超时：请切换网络（校园网 ↔ 流量）后，点「立即同步教务」重试");
+        } catch (java.net.ConnectException e) {
+            log("连接异常: " + e);
+            return fail("连不上学校服务器：请切换网络（校园网 ↔ 流量）后，点「立即同步教务」重试");
+        } catch (Exception e) {
+            log("异常: " + e);
+            String lastReq = lastRequestUrl();
+            int qm = lastReq.indexOf('?');
+            if (qm > 0) lastReq = lastReq.substring(0, qm);
+            return fail("同步异常：" + e + (lastReq.isEmpty() ? "" : "（卡在 " + lastReq + "）"));
+        }
+    }
+
+    /** 已登录后并行拉取课表 / 成绩 / 考试。webSession=true 时校验会话是否仍有效。 */
+    private static String fetchAll(String root, Map<String, String> cookies, boolean webSession) throws Exception {
+        int[] term = currentTerm();
+        String xnm = String.valueOf(term[0]);
+        String xqm = String.valueOf(term[1]);
+
+        // 登录完成后：课表 / 成绩 / 考试 三个接口并行拉取；成绩、考试失败不拖垮课表。
+        final String fRoot = root;
+        final String fXnm = xnm;
+        final String fXqm = xqm;
+        final Map<String, String> baseCookies = new LinkedHashMap<>(cookies);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(3);
+        java.util.concurrent.Future<String> kbF = pool.submit(new java.util.concurrent.Callable<String>() {
+            @Override public String call() throws Exception {
+                return fetchKb(fRoot, fXnm, fXqm, new LinkedHashMap<>(baseCookies));
+            }
+        });
+        java.util.concurrent.Future<String> cjF = pool.submit(new java.util.concurrent.Callable<String>() {
+            @Override public String call() {
+                try {
+                    return fetchCj(fRoot, fXnm, fXqm, new LinkedHashMap<>(baseCookies));
+                } catch (Throwable e) {
+                    log("成绩获取失败（不影响课表）: " + e);
+                    return "{}";
+                }
+            }
+        });
+        java.util.concurrent.Future<String> ksF = pool.submit(new java.util.concurrent.Callable<String>() {
+            @Override public String call() {
+                try {
+                    return fetchKs(fRoot, fXnm, fXqm, new LinkedHashMap<>(baseCookies));
+                } catch (Throwable e) {
+                    log("考试获取失败（不影响课表）: " + e);
+                    return "{}";
+                }
+            }
+        });
+        String kb, cj, ks;
+        try {
+            kb = kbF.get();
+            try { cj = cjF.get(); } catch (Throwable t) { cj = "{}"; }
+            try { ks = ksF.get(); } catch (Throwable t) { ks = "{}"; }
+        } catch (java.util.concurrent.ExecutionException ee) {
+            Throwable cause = ee.getCause();
+            if (cause instanceof Exception) throw (Exception) cause;
+            throw ee;
+        } finally {
+            pool.shutdownNow();
+        }
+
+        if (webSession && !looksLikeKbJson(kb)) {
+            String head = kb == null ? "" : kb.replaceAll("\\s+", " ").trim();
+            if (head.length() > 120) head = head.substring(0, 120);
+            log("网页会话已失效或课表接口返回异常: " + head);
+            return failNeedWebLogin("教务登录已过期或未成功进入教务系统，请在网页里重新登录一次");
+        }
+
+        JSONObject out = new JSONObject();
+        out.put("ok", true);
+        out.put("xnm", xnm);
+        out.put("xqm", xqm);
+        out.put("kb", safeObj(kb));
+        out.put("cj", safeObj(cj));
+        out.put("ks", safeObj(ks));
+        return out.toString();
+    }
+
+    private static Map<String, String> parseCookieHeader(String header) {
+        Map<String, String> jar = new LinkedHashMap<>();
+        if (header == null || header.trim().isEmpty()) return jar;
+        for (String part : header.split(";")) {
+            String kv = part == null ? "" : part.trim();
+            int eq = kv.indexOf('=');
+            if (eq <= 0) continue;
+            String k = kv.substring(0, eq).trim();
+            String v = kv.substring(eq + 1).trim();
+            if (!k.isEmpty()) jar.put(k, v);
+        }
+        return jar;
+    }
+
+    /** 正方课表接口正常时返回 JSON，且带 kbList（空周也会有空数组）；登录页 HTML / 重定向页不算。 */
+    private static boolean looksLikeKbJson(String s) {
+        if (s == null || s.trim().isEmpty()) return false;
+        try {
+            JSONObject o = new JSONObject(s);
+            return o.has("kbList") || o.has("items");
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -1462,6 +1540,18 @@ public final class JwClient {
             return arr != null && arr.length() > 0;
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    private static String failNeedWebLogin(String err) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", false);
+            o.put("needWebLogin", true);
+            o.put("err", err == null || err.isEmpty() ? "请在新版统一身份认证网页里登录一次" : err);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"ok\":false,\"needWebLogin\":true,\"err\":\"请在新版统一身份认证网页里登录一次\"}";
         }
     }
 

@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     private boolean pageReady;
     private int insetTopPx, insetBottomPx;
     private String cxLoginToken;
+    private String webLoginMode = "page";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -96,12 +97,15 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** 由 Bridge.loginWeb 在主线程调用：打开通用网页登录导入页（中南民大使用预置三线路）。 */
-    void openWebLogin(String school, String entry) {
+    /** 由 Bridge.loginWeb 在主线程调用：打开网页登录页（普通网页导入 / 柳职大新版认证）。 */
+    void openWebLogin(String school, String entry, String mode, String apiRoot) {
         try {
             Intent it = new Intent(this, WebLoginActivity.class);
             it.putExtra("school", school == null ? "" : school);
             it.putExtra("entry", entry == null ? "" : entry);
+            it.putExtra("mode", mode == null ? "page" : mode);
+            it.putExtra("apiRoot", apiRoot == null ? "" : apiRoot);
+            webLoginMode = mode == null ? "page" : mode;
             startActivityForResult(it, REQ_WEB_LOGIN);
         } catch (Exception e) {
             if (bridge != null) bridge.cancelWebImport("打不开网页登录页：" + e.getMessage());
@@ -119,8 +123,13 @@ public class MainActivity extends Activity {
             else bridge.cancelChaoxingLogin(t);
         } else if (requestCode == REQ_WEB_LOGIN) {
             if (bridge == null) return;
+            boolean zfMode = "zf_cookie".equals(webLoginMode);
+            webLoginMode = "page";
             if (resultCode == RESULT_OK && data != null) {
-                bridge.finishWebImport(data.getStringExtra("result"));
+                if (zfMode) bridge.finishJwWebLogin(data.getStringExtra("result"));
+                else bridge.finishWebImport(data.getStringExtra("result"));
+            } else if (zfMode) {
+                bridge.finishJwWebLogin("{\"ok\":false,\"code\":\"cancel\",\"err\":\"已取消登录，未同步\"}");
             } else {
                 bridge.cancelWebImport(null);
             }

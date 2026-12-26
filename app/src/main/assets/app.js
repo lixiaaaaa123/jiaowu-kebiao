@@ -828,6 +828,15 @@ function renderExam() {
 
 /* ---------- 渲染：我的 ---------- */
 function isWebVendor(v) { return v === 'web' || v === 'scuec'; }
+function isZfWebAuthText(s) {
+  const t = String(s || '').toLowerCase();
+  return /lzzy\.net|lzzy\.edu\.cn/.test(t) || /柳职|柳州职业技术/.test(t);
+}
+// 柳职大：正方教务 + 新版统一身份认证（带动态 JS 校验），走 App 内网页登录拿会话再复用正方接口
+function isZfWebAuthProfile(p) {
+  return !!(p && p.vendor === 'zf'
+    && isZfWebAuthText([p.school, p.base, p.apiRoot, p.ssoUrl].join(' ')));
+}
 function hostOfUrl(u) {
   const s = String(u || '').trim();
   if (!s) return '';
@@ -843,13 +852,17 @@ function renderMe() {
       const on = ACTIVE && p.id === ACTIVE.id;
       let sub;
       if (p.vendor === 'zf') {
-        sub = (p.user ? esc(p.user) + (p.ssoUrl ? ' · 已绑定统一身份认证' : ' · 已绑定教务账号') : '正方新版 · 未绑定账号') + (p.base ? ' · ' + esc(p.base.replace(/^https?:\/\//, '')) : '');
+        if (isZfWebAuthProfile(p)) {
+          sub = (p.user ? esc(p.user) + ' · ' : '') + '新版统一认证 · 网页登录同步' + (p.base ? ' · ' + esc(p.base.replace(/^https?:\/\//, '')) : '');
+        } else {
+          sub = (p.user ? esc(p.user) + (p.ssoUrl ? ' · 已绑定统一身份认证' : ' · 已绑定教务账号') : '正方新版 · 未绑定账号') + (p.base ? ' · ' + esc(p.base.replace(/^https?:\/\//, '')) : '');
+        }
       } else if (isWebVendor(p.vendor)) {
         sub = '网页登录导入（不保存密码）' + (p.user ? ' · ' + esc(p.user) : '') + (p.base ? ' · ' + esc(p.base.replace(/^https?:\/\//, '')) : '');
       } else {
         sub = '手动档案 · 本地排课（不联网）';
       }
-      const editLabel = (p.vendor === 'zf' && !p.hasPass) ? '绑定' : '编辑';
+      const editLabel = (p.vendor === 'zf' && !p.hasPass && !isZfWebAuthProfile(p)) ? '绑定' : '编辑';
       return '<div class="pf-row' + (on ? ' on' : '') + '" data-id="' + esc(p.id) + '">' +
         '<div class="pf-main"><div class="pf-name"><span class="pf-t">' + esc(p.school) + '</span>' + (on ? '<span class="badge">当前</span>' : '') + '</div>' +
         '<div class="pf-sub">' + sub + '</div></div>' +
@@ -865,7 +878,8 @@ function renderMe() {
   if (cxInfo) cxInfo.textContent = cxCount ? '已导入 ' + cxCount + ' 条' : '未导入';
   if (clearCxBtn) clearCxBtn.disabled = !cxCount;
   const isWebActive = !!(ACTIVE && isWebVendor(ACTIVE.vendor));
-  const canSync = !!(ACTIVE && ((ACTIVE.vendor === 'zf' && ACTIVE.hasPass) || isWebActive));
+  const isZfWebAuth = !!(ACTIVE && isZfWebAuthProfile(ACTIVE));
+  const canSync = !!(ACTIVE && ((ACTIVE.vendor === 'zf' && (ACTIVE.hasPass || isZfWebAuth)) || isWebActive));
   const sb = $('#syncBtn');
   if (sb) {
     sb.textContent = isWebActive ? '网页登录并读取课表'
@@ -895,7 +909,8 @@ function renderMe() {
   const syncTxt = S.lastSync ? fmtSyncTime(S.lastSync) : '';
   let schoolSum;
   if (ACTIVE) {
-    const st = ACTIVE.vendor === 'zf' ? (ACTIVE.hasPass ? '已绑定' : '未绑定账号')
+    const st = ACTIVE.vendor === 'zf' ? (isZfWebAuthProfile(ACTIVE) ? '新版统一认证'
+      : (ACTIVE.hasPass ? '已绑定' : '未绑定账号'))
       : (isWebVendor(ACTIVE.vendor) ? '网页登录导入' : '手动档案');
     schoolSum = ACTIVE.school + ' · ' + st + (syncTxt ? ' · 上次同步 ' + syncTxt : ' · 尚未同步');
     if (cxCount) schoolSum += ' · 学习通 ' + cxCount + ' 条';
@@ -1363,13 +1378,16 @@ function openSchoolSheet(editId) {
   probeState = null;
   const isZf = !!(p && p.vendor === 'zf');
   const isWeb = !!(p && isWebVendor(p.vendor));
+  const isZfWeb = !!(isZf && isZfWebAuthProfile(p));
   if (isZf) probeState = { ok: true, vendor: 'zf', base: p.base, apiRoot: p.apiRoot, captcha: false, sso: !!p.ssoUrl, ssoUrl: p.ssoUrl || '' };
   if (isWeb) {
     const preset = ((p.base || '').toLowerCase().indexOf('scuec.edu.cn') >= 0 || (p.school || '').indexOf('中南民') >= 0) ? 'scuec' : '';
     probeState = { ok: true, vendor: 'web', base: p.base, apiRoot: p.apiRoot || '', ssoUrl: p.ssoUrl || '', webLogin: true, preset: preset };
   }
   let initialOut;
-  if (isZf) {
+  if (isZfWeb) {
+    initialOut = '<div class="muted">该校（柳职大）已改用新版统一身份认证，同步时在 App 内网页登录一次即可，不保存账号密码。如果改了网址，点「重新探测」重新识别。</div>';
+  } else if (isZf) {
     initialOut = '<div class="muted">已绑定正方教务。如果改了网址，点「重新探测」重新识别；不改账号密码的话密码留空即可。</div>';
   } else if (isWeb) {
     initialOut = '<div class="muted">已绑定网页登录导入（App 内登录，不保存密码）。不用填学号密码；保存后到「设置 → 学校与教务」点「网页登录并读取课表」。</div>';
@@ -1385,7 +1403,7 @@ function openSchoolSheet(editId) {
     '<button class="primary" id="sProbe">' + (isZf || isWeb ? '重新探测' : '探测教务系统') + '</button>' +
     '<div id="probeOut" class="probe-out">' + initialOut + '</div>' +
     '<div class="cx-note">保存后请到「设置 → 学期与提醒」按该校校历填写开学日期（第 1 周周一）；填错会让周次整体错位。</div>' +
-    '<div id="accFields"' + (isZf ? '' : ' hidden') + '>' +
+    '<div id="accFields"' + ((isZf && !isZfWeb) ? '' : ' hidden') + '>' +
       '<div class="f-row" style="margin-top:12px"><label>学号</label><input id="sUser" value="' + esc(p ? p.user : '') + '" placeholder="教务系统学号"></div>' +
       '<div class="f-row"><label>教务密码</label><input type="password" id="sPass" placeholder="' + (p && p.hasPass ? '已保存，留空则不修改' : '教务系统密码') + '"></div>' +
       '<div class="muted" style="line-height:1.7">密码经 AES/GCM 加密后仅存本机（密钥在系统密钥库），直连你填写的学校教务，不经过任何私人服务器。开发者接触不到。</div>' +
@@ -1462,7 +1480,11 @@ function openSchoolSheet(editId) {
     refreshProfiles();
     S = load(); weekOffset = 0; gradeTerm = '';
     closeSheet(); renderAll(); renderWeather(); pushReminders();
-    if (ACTIVE && ACTIVE.vendor === 'zf' && ACTIVE.hasPass) { toast(note ? '已保存' + note : '已保存，正在同步…'); doSync(); }
+    if (ACTIVE && ACTIVE.vendor === 'zf' && (ACTIVE.hasPass || isZfWebAuthProfile(ACTIVE))) {
+      const zfWeb = isZfWebAuthProfile(ACTIVE);
+      toast(note ? '已保存' + note : (zfWeb ? '已保存，正在打开新版统一身份认证…' : '已保存，正在同步…'));
+      doSync(zfWeb);
+    }
     else if (ACTIVE && isWebVendor(ACTIVE.vendor)) {
       if (!p) { toast('已保存，正在打开网页登录…'); doSync(); }
       else toast('已保存' + note + '，点「网页登录并读取课表」开始导入');
@@ -1504,13 +1526,22 @@ window.KB_onProbe = function (r) {
         '<div class="bad">当前版本无法自动过验证码。可以保存为手动档案（课表在「课表」页手动添加）；验证码适配后续版本加入。</div>';
       acc.hidden = true;
     } else if (r.sso) {
-      out.innerHTML = '<div class="ok">✓ 识别为正方新版教务（统一身份认证登录）</div>' +
-        '<div class="muted">接口地址：' + esc(r.apiRoot) + '</div>' +
-        '<div class="muted">学号密码填学校「统一身份认证 / 门户」的学号密码（不是你单独设的教务密码）。</div>' +
-        '<div class="muted">填学号密码 → 保存并同步；不填 → 保存为未绑定档案，之后再绑。</div>';
-      acc.hidden = false;
-      const u = document.querySelector('#sUser');
-      if (u && !u.value) u.focus();
+      const webAuth = isZfWebAuthText([r.ssoUrl, r.apiRoot, r.base].join(' '));
+      if (webAuth) {
+        out.innerHTML = '<div class="ok">✓ 识别为正方新版教务（新版统一身份认证 · 网页登录同步）</div>' +
+          '<div class="muted">接口地址：' + esc(r.apiRoot || '') + '</div>' +
+          '<div class="muted">该校新版统一身份认证带动态安全校验，不再用账号密码直连；保存后会在 App 内打开官方登录页，由你本人登录（密码 / 短信 / 扫码均可）。</div>' +
+          '<div class="muted">登录成功后自动同步课表、成绩、考试，不保存账号密码。</div>';
+        acc.hidden = true;
+      } else {
+        out.innerHTML = '<div class="ok">✓ 识别为正方新版教务（统一身份认证登录）</div>' +
+          '<div class="muted">接口地址：' + esc(r.apiRoot) + '</div>' +
+          '<div class="muted">学号密码填学校「统一身份认证 / 门户」的学号密码（不是你单独设的教务密码）。</div>' +
+          '<div class="muted">填学号密码 → 保存并同步；不填 → 保存为未绑定档案，之后再绑。</div>';
+        acc.hidden = false;
+        const u = document.querySelector('#sUser');
+        if (u && !u.value) u.focus();
+      }
     } else {
       out.innerHTML = '<div class="ok">✓ 识别为正方新版教务（直登，无验证码）</div>' +
         '<div class="muted">接口地址：' + esc(r.apiRoot) + '</div>' +
@@ -1547,8 +1578,8 @@ window.KB_onProbe = function (r) {
 
 /* ---------- 隐私声明 / 连接白名单 ---------- */
 const PRIVACY_TEXT =
-  '本应用无后台服务器。正方/学习通账号密码或登录状态仅存本机；采用「网页登录导入」的学校（如中南民族大学）在 App 内打开学校官方网页，由你本人在网页里输入账号密码，App 不保存账号密码、不抓取登录请求，只读取你主动打开并点击「读取本页课表」的课表页面。课表数据直连学校教务系统获取，开发者无法接触你的任何数据。<br><br>' +
-  '对外连接白名单：你填写的学校教务入口及其学校主域名下的登录 / 教务页面（走统一身份认证时还会连接学校的 SSO 登录页；中南民族大学会连接 id.scuec.edu.cn 统一身份认证、ssfw.scuec.edu.cn 教务师生端、ehall.scuec.edu.cn 信息门户、webvpn.scuec.edu.cn 网页 VPN 等你主动选择的官方入口）；仅在你主动使用「从学习通导入课表」时，连接超星官方域名——登录时打开官方登录页 passport2.chaoxing.com（及其静态资源域名），登录后由本机带着会话 Cookie 请求 kb.chaoxing.com 读取你的课表；也可以不登录、只粘贴课表分享链接解析公开数据。学习通登录状态仅保存在本机 WebView 中，本 App 不上传账号密码、Cookie 或本地课表；仅在天气开关开启时，额外连接公共天气接口 api.open-meteo.com；检查更新时连接 GitHub 公共接口 api.github.com 读取最新版本号与更新说明；下载更新时从 GitHub Release 下载 APK 到本机并校验签名，不携带任何本地数据（自动检查可在「关于」里关闭）。<br><br>' +
+  '本应用无后台服务器。正方/学习通账号密码或登录状态仅存本机；采用「网页登录导入」的学校（如中南民族大学）或新版统一身份认证的学校（如柳州职业技术大学）在 App 内打开学校官方网页，由你本人在网页里输入账号密码，App 不保存账号密码、不抓取登录请求；柳职大只在本机复用网页登录后的教务会话读取课表、成绩、考试，中南民大只读取你主动打开并点击「读取本页课表」的课表页面。课表数据直连学校教务系统获取，开发者无法接触你的任何数据。<br><br>' +
+  '对外连接白名单：你填写的学校教务入口及其学校主域名下的登录 / 教务页面（走统一身份认证时还会连接学校的 SSO 登录页，如柳职大 authserver.lzzy.net / zfjw.lzzy.net；中南民族大学会连接 id.scuec.edu.cn 统一身份认证、ssfw.scuec.edu.cn 教务师生端、ehall.scuec.edu.cn 信息门户、webvpn.scuec.edu.cn 网页 VPN 等你主动选择的官方入口）；仅在你主动使用「从学习通导入课表」时，连接超星官方域名——登录时打开官方登录页 passport2.chaoxing.com（及其静态资源域名），登录后由本机带着会话 Cookie 请求 kb.chaoxing.com 读取你的课表；也可以不登录、只粘贴课表分享链接解析公开数据。学习通登录状态仅保存在本机 WebView 中，本 App 不上传账号密码、Cookie 或本地课表；仅在天气开关开启时，额外连接公共天气接口 api.open-meteo.com；检查更新时连接 GitHub 公共接口 api.github.com 读取最新版本号与更新说明；下载更新时从 GitHub Release 下载 APK 到本机并校验签名，不携带任何本地数据（自动检查可在「关于」里关闭）。<br><br>' +
   '注意：教务网站若为 HTTP 明文传输，公共网络下存在被窃听可能，建议在校园网或移动流量下同步。<br><br>' +
   '本应用为个人开发的第三方工具，非学校官方出品，数据以教务系统为准。';
 
@@ -1893,6 +1924,7 @@ function confirmClearChaoxing() {
 
 /* ---------- 教务同步 ---------- */
 let syncing = false;
+let manualSyncPending = false;
 function setSyncHint(show, first) {
   const h = $('#syncHint');
   if (!h) return;
@@ -1922,27 +1954,43 @@ function doSync(manual) {
     toast('当前是手动档案（不联网），点「编辑」可改成教务档案');
     openSchoolSheet(ACTIVE.id); return;
   }
-  if (!ACTIVE.hasPass) {
+  if (!ACTIVE.hasPass && !isZfWebAuthProfile(ACTIVE)) {
     toast('还没绑定学号密码，点「编辑」补上');
     openSchoolSheet(ACTIVE.id); return;
   }
   const firstSync = !S.lastSync;
   syncing = true;
+  manualSyncPending = !!manual;
   if (manual) {
     setSyncHint(true, firstSync);
-    toast(firstSync ? '正在同步，首次较慢（原因见下方提醒）…' : '正在登录教务并同步…');
+    toast(isZfWebAuthProfile(ACTIVE) ? '正在检查教务登录状态…' : (firstSync ? '正在同步，首次较慢（原因见下方提醒）…' : '正在登录教务并同步…'));
   } else {
-    toast('正在登录教务并同步…');
+    toast(isZfWebAuthProfile(ACTIVE) ? '正在检查教务登录状态…' : '正在登录教务并同步…');
   }
   const sb = $('#syncBtn');
   if (sb) { sb.textContent = '同步中…'; sb.disabled = true; }
   KB.syncNow();
 }
 window.KB_onSync = function (r) {
+  const wasManual = manualSyncPending;
+  manualSyncPending = false;
   syncing = false;
   setSyncHint(false);
   const sb = $('#syncBtn');
   if (sb) { sb.textContent = '立即同步教务'; sb.disabled = false; }
+  if (r && r.code === 'cancel') {
+    renderMe(); toast(r.err || '已取消登录，未同步'); return;
+  }
+  if (r && r.needWebLogin) {
+    if (wasManual && typeof KB.loginWeb === 'function') {
+      S.lastErr = ''; save(); renderMe();
+      toast('请在 App 内网页里登录新版统一身份认证…');
+      KB.loginWeb();
+      return;
+    }
+    S.lastErr = r.err || '请点「立即同步教务」在网页里重新登录一次';
+    save(); toast(S.lastErr); renderMe(); return;
+  }
   if (!r || !r.ok) {
     S.lastErr = (r && r.err) || '未知错误（回调无err字段）';
     save(); toast('同步失败：' + S.lastErr); renderMe(); return;
@@ -2456,6 +2504,6 @@ if (!localStorage.getItem('gxxd_privacy_ack_v2')) setTimeout(() => openPrivacySh
 // 自动检查更新：默认开启（隐私声明确认后再检查）
 setTimeout(autoCheckUpdate, 2400);
 // 自动同步：当前学校是正方档案且有账号
-if (ACTIVE && ACTIVE.vendor === 'zf' && ACTIVE.hasPass && S.autoSync && Date.now() - S.lastSync > 6 * 3600000) {
+if (ACTIVE && ACTIVE.vendor === 'zf' && (ACTIVE.hasPass || isZfWebAuthProfile(ACTIVE)) && S.autoSync && Date.now() - S.lastSync > 6 * 3600000) {
   setTimeout(() => doSync(false), 1200);
 }

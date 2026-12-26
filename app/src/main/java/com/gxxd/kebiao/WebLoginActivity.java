@@ -42,8 +42,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * 通用「网页登录导入」容器：
@@ -82,6 +84,10 @@ public class WebLoginActivity extends Activity {
     private boolean pageBlocked = false;
     private boolean pageError = false;
     private boolean errorToasted = false;
+    private boolean zfMode = false;       // 柳职大新版统一身份认证：登录后拿教务 Cookie 复用正方接口
+    private String zfApiRoot = "";
+    private boolean zfFinishing = false;
+    private int zfHarvestTries = 0;
     private float density;
 
     @Override
@@ -92,6 +98,8 @@ public class WebLoginActivity extends Activity {
         Intent it = getIntent();
         school = safe(it.getStringExtra("school"));
         entryUrl = safe(it.getStringExtra("entry"));
+        zfMode = "zf_cookie".equals(safe(it.getStringExtra("mode")));
+        zfApiRoot = safe(it.getStringExtra("apiRoot"));
         if (entryUrl.isEmpty()) {
             Toast.makeText(this, "还没填教务入口网址，请点「编辑」补上", Toast.LENGTH_SHORT).show();
             setResult(RESULT_CANCELED);
@@ -148,8 +156,9 @@ public class WebLoginActivity extends Activity {
         title.setEllipsize(TextUtils.TruncateAt.END);
 
         TextView sub = new TextView(this);
-        sub.setText(presetScuec ? "登录统一身份认证 → 打开课表查询 → 读取本页"
-                : "登录学校账号 → 打开课表查询 → 读取本页");
+        sub.setText(zfMode ? "登录新版统一身份认证 → 自动同步课表、成绩、考试"
+                : (presetScuec ? "登录统一身份认证 → 打开课表查询 → 读取本页"
+                : "登录学校账号 → 打开课表查询 → 读取本页"));
         sub.setTextColor(0xFF6B7280);
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
         sub.setPadding(0, dp(2), 0, 0);
@@ -215,7 +224,7 @@ public class WebLoginActivity extends Activity {
         bottom.addView(status);
 
         readBtn = new TextView(this);
-        readBtn.setText("读取本页课表");
+        readBtn.setText(zfMode ? "登录完成，去同步" : "读取本页课表");
         readBtn.setTextColor(0xFFFFFFFF);
         readBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         readBtn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -286,6 +295,8 @@ public class WebLoginActivity extends Activity {
                 pageBlocked = false;
                 pageError = false;
                 errorToasted = false;
+                zfFinishing = false;
+                zfHarvestTries = 0;
                 if (reading) setReading(false);
                 setStatus("正在打开页面…", false);
             }
@@ -302,7 +313,19 @@ public class WebLoginActivity extends Activity {
                     return;
                 }
                 if (isAuthUrl(url) || isAuthTitle(lowTitle)) {
-                    setStatus("请先登录学校账号（学号 + 密码由你本人在网页输入）", false);
+                    zfFinishing = false;
+                    setStatus(zfMode ? "请在新版统一身份认证页登录（学号密码 / 短信 / 微信扫码均可）"
+                            : "请先登录学校账号（学号 + 密码由你本人在网页输入）", false);
+                    return;
+                }
+                if (zfMode) {
+                    if (isZfHomeUrl(url)) {
+                        setStatus("登录成功，正在同步课表、成绩、考试…", false);
+                        scheduleZfFinish(350);
+                    } else {
+                        setStatus("已打开 " + hostOf(url) + "：完成登录并进入教务首页后会自动同步；也可以点右侧「登录完成，去同步」", false);
+                    }
+                    check403(view);
                     return;
                 }
                 String low = (url == null ? "" : url).toLowerCase(Locale.ROOT) + " " + lowTitle;
@@ -320,7 +343,7 @@ public class WebLoginActivity extends Activity {
                 if (request != null && request.isForMainFrame()) {
                     pageError = true;
                     String desc = error == null ? "网络错误" : String.valueOf(error.getDescription());
-                    String tail = presetScuec ? "，或换上方「信息门户」「WebVPN」再试" : "，或回「我的」换一个教务入口网址再试";
+                    String tail = presetScuec ? "，或换上方「信息门户」「WebVPN」再试" : "，或回「设置 → 学校与教务」换一个教务入口网址再试";
                     String hint;
                     if (desc.contains("NAME_NOT_RESOLVED") || desc.contains("找不到") || desc.contains("UnknownHost")) {
                         hint = "域名解析失败，请检查手机网络（流量 / Wi-Fi）" + tail;
@@ -417,7 +440,7 @@ public class WebLoginActivity extends Activity {
         } else if (presetScuec) {
             setStatus("当前线路返回 403：换上方另一条线路，或切到校园网 / 学校 WebVPN 再试", true);
         } else {
-            setStatus("当前页面被拒绝（403）：试试校园网 / 学校 WebVPN，或回「我的」换一个教务入口网址", true);
+            setStatus("当前页面被拒绝（403）：试试校园网 / 学校 WebVPN，或回「设置 → 学校与教务」换一个教务入口网址", true);
         }
     }
 
@@ -529,7 +552,12 @@ public class WebLoginActivity extends Activity {
             return;
         }
         if (isAuthUrl(url)) {
-            Toast.makeText(this, "请先登录学校账号，再打开课表查询页", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, zfMode ? "请先完成新版统一身份认证登录" : "请先登录学校账号，再打开课表查询页", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (zfMode) {
+            zfHarvestTries = 0;
+            tryFinishZfCookie(true);
             return;
         }
         String js = readAsset("scuec_extract.js");
@@ -548,10 +576,89 @@ public class WebLoginActivity extends Activity {
     private void setReading(boolean on) {
         reading = on;
         if (readBtn != null) {
-            readBtn.setText(on ? "读取中…" : "读取本页课表");
+            readBtn.setText(on ? "读取中…" : (zfMode ? "登录完成，去同步" : "读取本页课表"));
             readBtn.setAlpha(on ? 0.55f : 1f);
             readBtn.setEnabled(!on);
         }
+    }
+
+    private void scheduleZfFinish(long delayMs) {
+        if (done || zfFinishing) return;
+        zfFinishing = true;
+        ui.postDelayed(() -> {
+            zfFinishing = false;
+            if (!done) tryFinishZfCookie(false);
+        }, delayMs);
+    }
+
+    /** 柳职大：WebView 登录进入正方教务后，取出教务域 Cookie 交给原生层复用正方数据接口。 */
+    private void tryFinishZfCookie(boolean manual) {
+        if (done || web == null) return;
+        String url = web.getUrl();
+        if (url == null || url.isEmpty() || isAuthUrl(url)) {
+            if (manual) Toast.makeText(this, "请先完成新版统一身份认证登录", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String root = deriveZfRoot(url, zfApiRoot);
+        List<String> urls = new ArrayList<>();
+        Bridge.addCookieUrls(urls, url);
+        Bridge.addCookieUrls(urls, root);
+        Bridge.addCookieUrls(urls, zfApiRoot);
+        Map<String, String> jar = new LinkedHashMap<>();
+        try {
+            CookieManager cm = CookieManager.getInstance();
+            for (String u : urls) {
+                try { Bridge.mergeCookieHeader(jar, cm.getCookie(u)); } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+        String cookies = Bridge.joinCookies(jar);
+        if (cookies.isEmpty()) {
+            zfHarvestTries++;
+            if (!manual && zfHarvestTries <= 3) {
+                scheduleZfFinish(450);
+                return;
+            }
+            setStatus("还没拿到教务登录状态：请确认已登录并进入教务首页，再点右侧按钮", true);
+            if (manual) Toast.makeText(this, "还没拿到登录状态，请等页面加载完再点一次", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            JSONObject out = new JSONObject();
+            out.put("ok", true);
+            out.put("type", "zf_cookie");
+            out.put("apiRoot", root);
+            out.put("cookies", cookies);
+            out.put("url", url);
+            setStatus("已拿到教务登录状态，正在同步课表、成绩、考试…", false);
+            finishWithResult(out);
+        } catch (Exception e) {
+            setStatus("同步信息生成失败：" + e.getMessage(), true);
+        }
+    }
+
+    private static boolean isZfHomeUrl(String url) {
+        if (url == null) return false;
+        String low = url.toLowerCase(Locale.ROOT);
+        return low.contains("/xtgl/") || low.contains("index_initmenu");
+    }
+
+    private static String deriveZfRoot(String landingUrl, String fallbackRoot) {
+        String u = landingUrl == null ? "" : landingUrl.trim();
+        int idx = u.toLowerCase(Locale.ROOT).indexOf("/xtgl/");
+        if (idx > 0) return cleanRoot(u.substring(0, idx));
+        String fb = fallbackRoot == null ? "" : fallbackRoot.trim();
+        if (!fb.isEmpty()) return cleanRoot(fb);
+        int p = u.indexOf("://");
+        int slash = p > 0 ? u.indexOf('/', p + 3) : -1;
+        return slash > 0 ? cleanRoot(u.substring(0, slash)) : cleanRoot(u);
+    }
+
+    private static String cleanRoot(String s) {
+        String r = s == null ? "" : s.trim();
+        int js = r.toLowerCase(Locale.ROOT).indexOf(";jsessionid");
+        if (js > 0) r = r.substring(0, js);
+        while (r.endsWith("/")) r = r.substring(0, r.length() - 1);
+        return r;
     }
 
     private void handleExtractResult(String value) {
