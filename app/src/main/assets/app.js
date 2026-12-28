@@ -520,9 +520,11 @@ function weekGridHTML(off, P, now) {
   const base = addDays(semStart(), (weekNo(now) - 1 + weekOffset + off) * 7);
   const w = weekNo(base);
   let html = '<div class="g-head g-head-corner" style="grid-column:1;grid-row:1"></div>';
+  let todayD = 0;
   for (let d = 1; d <= 7; d++) {
     const date = addDays(base, d - 1);
     const isToday = fmtYMD(date) === fmtYMD(now);
+    if (isToday) todayD = d;
     const dateTxt = (date.getMonth() + 1) + '/' + date.getDate();
     const headTxt = '周' + WEEK_CN[d - 1];
     html += '<div class="g-head' + (isToday ? ' today' : '') + '" style="grid-column:' + (d + 1) + ';grid-row:1">' +
@@ -540,7 +542,7 @@ function weekGridHTML(off, P, now) {
     html += '<div class="g-time" style="grid-row:' + (i + 2) + '">' + (part ? '<em>' + part + '</em>' : '') +
       '<b>' + row[0].slice(0, 5) + '</b><span>' + row[1].slice(0, 5) + '</span></div>';
     for (let d = 1; d <= 7; d++) {
-      html += '<button class="g-cell" data-day="' + d + '" data-p="' + (i + 1) + '" style="grid-column:' + (d + 1) + ';grid-row:' + (i + 2) + '"></button>';
+      html += '<button class="g-cell' + (d === todayD ? ' today' : '') + '" data-day="' + d + '" data-p="' + (i + 1) + '" style="grid-column:' + (d + 1) + ';grid-row:' + (i + 2) + '"></button>';
     }
   });
   S.courses.filter(c => inWeeks(c.weeks, w)).forEach(c => {
@@ -905,7 +907,7 @@ function renderMe() {
 
   // 3) 设置主页摘要 + 二级页数据
   const setTxt = (sel, txt) => { const el = $(sel); if (el) el.textContent = txt; };
-  const themeNames = { default: '默认', dark: '深色', glass: '玻璃', ios: 'iOS' };
+  const themeNames = { default: '默认', dark: '深色', glass: '玻璃', ios: 'iOS', mamba: '曼巴', eva: '初号机' };
   const syncTxt = S.lastSync ? fmtSyncTime(S.lastSync) : '';
   let schoolSum;
   if (ACTIVE) {
@@ -998,6 +1000,119 @@ function closeSheet() {
     const cur = $('#modalRoot .mask');
     if (cur && cur.classList.contains('sheet-out')) cur.remove();
   }, 160);
+}
+/* ---------- 主题化日期选择器：替代系统白底日期弹窗 ---------- */
+let _dpInput = null, _dpView = null;
+function closeDatePicker() {
+  const el = $('#datePickerMask');
+  if (el) el.remove();
+  _dpInput = null; _dpView = null;
+}
+function renderDatePicker() {
+  const mask = $('#datePickerMask');
+  if (!mask || !_dpInput || !_dpView) return;
+  const sel = /^\d{4}-\d{2}-\d{2}$/.test(_dpInput.value) ? _dpInput.value : fmtYMD(new Date());
+  const today = fmtYMD(new Date());
+  const y = _dpView.getFullYear(), m = _dpView.getMonth();
+  const startDow = (new Date(y, m, 1).getDay() + 6) % 7; // 周一为第一列
+  const days = new Date(y, m + 1, 0).getDate();
+  const total = Math.ceil((startDow + days) / 7) * 7;
+  let cells = '';
+  for (let i = 0; i < total; i++) {
+    const d = new Date(y, m, 1 - startDow + i);
+    const key = fmtYMD(d);
+    const cls = ['dp-day'];
+    if (d.getMonth() !== m) cls.push('other');
+    if (key === today) cls.push('today');
+    if (key === sel) cls.push('sel');
+    cells += '<button type="button" class="' + cls.join(' ') + '" data-d="' + key + '">' + d.getDate() + '</button>';
+  }
+  mask.querySelector('.dp-title').textContent = y + '年' + (m + 1) + '月';
+  mask.querySelector('.dp-grid').innerHTML = cells;
+  mask.querySelectorAll('.dp-day').forEach(b => b.onclick = () => {
+    const inp = _dpInput;
+    closeDatePicker();
+    if (!inp) return;
+    inp.value = b.dataset.d;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+function openDatePicker(inp) {
+  closeDatePicker();
+  _dpInput = inp;
+  const cur = /^\d{4}-\d{2}-\d{2}$/.test(inp.value) ? new Date(inp.value + 'T00:00:00') : new Date();
+  _dpView = new Date(cur.getFullYear(), cur.getMonth(), 1);
+  const wrap = document.createElement('div');
+  wrap.id = 'datePickerMask';
+  wrap.className = 'dp-mask';
+  wrap.innerHTML =
+    '<div class="dp-panel">' +
+      '<div class="dp-head"><b>选择日期</b><button type="button" class="dp-close" aria-label="关闭">✕</button></div>' +
+      '<div class="dp-nav">' +
+        '<button type="button" data-nav="-12" aria-label="上一年">«</button>' +
+        '<button type="button" data-nav="-1" aria-label="上一月">‹</button>' +
+        '<span class="dp-title"></span>' +
+        '<button type="button" data-nav="1" aria-label="下一月">›</button>' +
+        '<button type="button" data-nav="12" aria-label="下一年">»</button>' +
+      '</div>' +
+      '<div class="dp-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>' +
+      '<div class="dp-grid"></div>' +
+      '<div class="dp-foot"><button type="button" class="dp-today">今天</button><button type="button" class="dp-cancel">取消</button></div>' +
+    '</div>';
+  const root = $('#modalRoot') || document.body;
+  root.appendChild(wrap);
+  wrap.addEventListener('click', e => { if (e.target === wrap) closeDatePicker(); });
+  wrap.querySelector('.dp-close').onclick = closeDatePicker;
+  wrap.querySelector('.dp-cancel').onclick = closeDatePicker;
+  wrap.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => {
+    _dpView = new Date(_dpView.getFullYear(), _dpView.getMonth() + Number(b.dataset.nav), 1);
+    renderDatePicker();
+  });
+  wrap.querySelector('.dp-today').onclick = () => {
+    const inp2 = _dpInput;
+    const key = fmtYMD(new Date());
+    closeDatePicker();
+    if (inp2) { inp2.value = key; inp2.dispatchEvent(new Event('change', { bubbles: true })); }
+  };
+  renderDatePicker();
+}
+/* ---------- 主题化下拉选择器：替代系统白底下拉弹窗 ---------- */
+let _pickSel = null, _pickOpenAt = 0;
+function closeSelectPicker() {
+  const el = $('#selectPickerMask');
+  if (el) el.remove();
+  _pickSel = null;
+}
+function openSelectPicker(sel) {
+  closeSelectPicker();
+  if (!sel || !sel.options || !sel.options.length) return;
+  _pickSel = sel;
+  _pickOpenAt = Date.now();
+  const labEl = sel.closest('.f-row') && sel.closest('.f-row').querySelector('label')
+    || sel.closest('.set-row') && sel.closest('.set-row').querySelector('span');
+  const title = labEl ? labEl.textContent.trim() : '请选择';
+  const opts = Array.from(sel.options).map((o, i) =>
+    '<button type="button" class="pick-opt' + (i === sel.selectedIndex ? ' on' : '') + '" data-i="' + i + '">' +
+      '<span>' + esc(o.textContent) + '</span><i>✓</i></button>').join('');
+  const wrap = document.createElement('div');
+  wrap.id = 'selectPickerMask';
+  wrap.className = 'pick-mask';
+  wrap.innerHTML =
+    '<div class="pick-panel">' +
+      '<div class="dp-head"><b>' + esc(title) + '</b><button type="button" class="dp-close" aria-label="关闭">✕</button></div>' +
+      '<div class="pick-list">' + opts + '</div>' +
+    '</div>';
+  const root = $('#modalRoot') || document.body;
+  root.appendChild(wrap);
+  wrap.addEventListener('click', e => { if (e.target === wrap) closeSelectPicker(); });
+  wrap.querySelector('.dp-close').onclick = closeSelectPicker;
+  wrap.querySelectorAll('.pick-opt').forEach(b => b.onclick = () => {
+    const target = _pickSel;
+    closeSelectPicker();
+    if (!target) return;
+    target.selectedIndex = Number(b.dataset.i);
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+  });
 }
 
 function openCourseSheet(preset, editId) {
@@ -1337,7 +1452,7 @@ function openExamSheet(editId) {
   const mask = openSheet(
     '<h3>' + (e ? '编辑考试' : '添加考试') + '</h3>' +
     '<div class="f-row"><label>考试名称</label><input id="eName" value="' + esc(v.name) + '"></div>' +
-    '<div class="f-2"><div class="f-row"><label>日期</label><input type="date" id="eDate" value="' + v.date + '"></div>' +
+    '<div class="f-2"><div class="f-row"><label>日期</label><input type="date" id="eDate" value="' + v.date + '" readonly></div>' +
     '<div class="f-row"><label>时间</label><input id="eTime" value="' + esc(v.time) + '" placeholder="09:00-11:00"></div></div>' +
     '<div class="f-2"><div class="f-row"><label>地点</label><input id="eRoom" value="' + esc(v.room) + '"></div>' +
     '<div class="f-row"><label>座位号</label><input id="eSeat" value="' + esc(v.seat) + '"></div></div>' +
@@ -1358,7 +1473,7 @@ function openCdSheet() {
   const mask = openSheet(
     '<h3>添加倒数纪念日</h3>' +
     '<div class="f-row"><label>名称</label><input id="cName" placeholder="如：她的生日 / 专升本考试"></div>' +
-    '<div class="f-row"><label>日期</label><input type="date" id="cDate" value="' + fmtYMD(addDays(new Date(), 30)) + '"></div>' +
+    '<div class="f-row"><label>日期</label><input type="date" id="cDate" value="' + fmtYMD(addDays(new Date(), 30)) + '" readonly></div>' +
     '<div class="btns"><button class="cancel" id="cCancel">取消</button><button class="ok" id="cOk">保存</button></div>');
   mask.querySelector('#cCancel').onclick = closeSheet;
   mask.querySelector('#cOk').onclick = () => {
@@ -2260,6 +2375,7 @@ function showSettingsView(key) {
   if (settingsView !== key) settingsScroll[settingsView] = $('#main').scrollTop;
   settingsView = key;
   $$('#page-me .set-view').forEach(v => v.classList.toggle('on', v.id === (key === 'root' ? 'setRoot' : 'setSub-' + key)));
+  document.body.classList.toggle('set-sub-open', key !== 'root');
   if (key === 'whitelist') {
     const wb = $('#whitelistBody');
     if (wb) wb.innerHTML = whitelistContentHtml();
@@ -2285,11 +2401,26 @@ window.KB_onAndroidBack = function () {
   return false;
 };
 const TAB_ORDER = ['today', 'week', 'grade', 'exam', 'me'];
+let tabPillInited = false;
+function moveTabPill(index, animate) {
+  const pill = $('#tabPill');
+  if (!pill || index < 0) return;
+  if (!animate) {
+    pill.classList.add('no-anim');
+    pill.style.transform = 'translate3d(' + (index * 100) + '%,0,0)';
+    void pill.offsetWidth;
+    requestAnimationFrame(() => pill.classList.remove('no-anim'));
+    return;
+  }
+  pill.style.transform = 'translate3d(' + (index * 100) + '%,0,0)';
+}
 function showTab(t) {
   const oldBtn = $('#tabbar button.on');
   const prev = oldBtn ? oldBtn.dataset.tab : '';
   const from = TAB_ORDER.indexOf(prev), to = TAB_ORDER.indexOf(t);
   const dir = from >= 0 && to < from ? -1 : 1;
+  if (to >= 0 && (!tabPillInited || to !== from)) moveTabPill(to, tabPillInited && from >= 0);
+  tabPillInited = true;
   $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $$('.page').forEach(p => {
     const on = p.id === 'page-' + t;
@@ -2303,14 +2434,31 @@ function showTab(t) {
   });
   $('#main').classList.toggle('week-fit', t === 'week');
   $('#main').scrollTop = 0;
+  document.body.dataset.tab = t;
   document.body.classList.toggle('week-tab', t === 'week');
   if (t === 'week') renderWeek();
   if (t === 'today') renderToday();
   if (t === 'me') { settingsStack = []; settingsView = 'root'; settingsScroll = { root: 0 }; showSettingsView('root'); renderMe(); }
   renderTopbar();
 }
+const STATUS_BAR_STYLE = {
+  default: ['#1e40af', false],
+  dark: ['#161b26', false],
+  glass: ['#3b5a8f', false],
+  ios: ['#f9f9fb', true],
+  mamba: ['#41206b', false],
+  eva: ['#10131a', false]
+};
+function syncStatusBar() {
+  try {
+    if (!window.KB || !KB.setStatusBar) return;
+    const v = STATUS_BAR_STYLE[S.theme] || STATUS_BAR_STYLE.default;
+    KB.setStatusBar(v[0], v[1]);
+  } catch (e) {}
+}
 function renderAll() {
   document.body.dataset.theme = S.theme;
+  syncStatusBar();
   renderTemplatePanel(); renderToday(); renderWeek(); renderGrade(); renderExam(); renderMe();
 }
 /* ---------- 按键反馈：点击音效 + 轻震动 ---------- */
@@ -2403,6 +2551,23 @@ function bindEvents() {
   // 同步与设置
   $('#syncBtn').onclick = () => doSync(true);
   $('#autoSync').onchange = e => { S.autoSync = e.target.checked; save(); };
+  document.addEventListener('click', e => {
+    const inp = e.target && e.target.closest ? e.target.closest('input[type="date"]') : null;
+    if (inp && inp.readOnly) { e.preventDefault(); openDatePicker(inp); }
+  });
+  // 拦截原生 select 弹窗，改用跟随主题的下拉面板
+  document.addEventListener('touchstart', e => {
+    const sel = e.target && e.target.closest ? e.target.closest('select') : null;
+    if (!sel) return;
+    e.preventDefault();
+    openSelectPicker(sel);
+  }, { capture: true, passive: false });
+  document.addEventListener('click', e => {
+    const sel = e.target && e.target.closest ? e.target.closest('select') : null;
+    if (!sel) return;
+    e.preventDefault(); e.stopPropagation();
+    if (Date.now() - _pickOpenAt > 600) openSelectPicker(sel);
+  }, true);
   $('#semStart').onchange = e => { if (e.target.value) { S.semesterStart = e.target.value; save(); renderAll(); pushReminders(); toast('开学日期已更新'); } };
   $('#remindOn').onchange = e => { S.remindOn = e.target.checked; save(); renderMe(); pushReminders(); toast(S.remindOn ? '上课提醒已开启' : '上课提醒已关闭'); };
   $('#lead').onchange = e => { S.lead = +e.target.value; save(); renderMe(); pushReminders(); };
@@ -2434,7 +2599,7 @@ function bindEvents() {
   };
   const cub = $('#checkUpdateBtn');
   if (cub) cub.onclick = () => checkUpdate(true);
-  $$('#themePick button').forEach(b => b.onclick = () => { S.theme = b.dataset.t; save(); document.body.dataset.theme = S.theme; renderMe(); });
+  $$('#themePick button').forEach(b => b.onclick = () => { S.theme = b.dataset.t; save(); document.body.dataset.theme = S.theme; syncStatusBar(); renderMe(); });
   $('#addCd').onclick = openCdSheet;
   $('#cdList').addEventListener('click', e => {
     const b = e.target.closest('button[data-cd]');

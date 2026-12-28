@@ -4,10 +4,14 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -83,6 +87,38 @@ public class MainActivity extends Activity {
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
         }
+    }
+
+    /** 由网页按当前主题调用：设置状态栏底色和图标明暗（Android 15+ 状态栏区域由顶栏背景铺满）。 */
+    void applyStatusBar(String colorHex, boolean darkIcons) {
+        runOnUiThread(() -> {
+            int color;
+            try {
+                color = Color.parseColor(colorHex == null ? "#10131A" : colorHex);
+            } catch (Throwable e) {
+                return;
+            }
+            Window w = getWindow();
+            if (Build.VERSION.SDK_INT < 35) {
+                try {
+                    w.setStatusBarColor(color);
+                } catch (Throwable ignored) {
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                WindowInsetsController c = w.getInsetsController();
+                if (c != null) {
+                    int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+                    c.setSystemBarsAppearance(darkIcons ? mask : 0, mask);
+                }
+            } else {
+                View d = w.getDecorView();
+                int f = d.getSystemUiVisibility();
+                if (darkIcons) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                else f &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                d.setSystemUiVisibility(f);
+            }
+        });
     }
 
     /** 由 Bridge.loginChaoxing 在主线程调用：打开学习通官方登录页。 */

@@ -1,0 +1,29 @@
+/* 曼巴紫金：黑底 + 湖人紫顶栏 + 金色主色 */
+body[data-theme="mamba"] {
+  color-scheme:dark;
+  --bg:#0f0d12; --card:#1b1722; --text:#f4f0f8; --muted:#9a91a8;
+  --line:#2e2738; --grid-line:#2a2435; --accent:#fdb927; --accent-soft:#2b2140; --on-accent:#1a1220;
+  --danger:#ff5c5c; --ok:#3ecf8e;
+  --today-bg:linear-gradient(180deg,rgba(253,185,39,.20) 0%,rgba(253,185,39,.07) 100%);
+  --today-border:rgba(253,185,39,.48);
+  --head:linear-gradient(135deg,#1c1029 0%,#552583 62%,#6a2fa0 100%); --head-text:#ffffff;
+  --shadow:0 1px 4px rgba(0,0,0,.4);
+}
+body[data-theme="mamba"] input, body[data-theme="mamba"] select, body[data-theme="mamba"] textarea { background:#241f30; border-color:#332b42; color:#f4f0f8; }
+body[data-theme="mamba"] option { background:#1b1722; color:#f4f0f8; }
+body[data-theme="mamba"] .tb-week { background:rgba(253,185,39,.18); color:#ffd56b; }
+body[data-theme="mamba"] .cx-tag.warn { color:#fdb927; }
+body[data-theme="mamba"] .mini.danger { background:#3a2328; }
+body[data-theme="mamba"] .sheet .btns .del { background:#3a2328; }
+body[data-theme="mamba"] .sheet .btns .cancel { background:#241f30; }
+body[data-theme="mamba"] .primary, body[data-theme="mamba"] .chips button.on, body[data-theme="mamba"] .sheet .btns .ok,
+body[data-theme="mamba"] .cx-login-btn, body[data-theme="mamba"] .pf-name .badge { color:#1a1220; }
+/* 深色课程块：紫金夜色下的低饱和色块 */
+body[data-theme="mamba"] .g-course.c0 { background:rgba(253,185,39,.18); color:#ffd56b; }
+body[data-theme="mamba"] .g-course.c1 { background:rgba(128,90,213,.24); color:#cbb2ff; }
+body[data-theme="mamba"] .g-course.c2 { background:rgba(236,72,153,.18); color:#ffb0d3; }
+body[data-theme="mamba"] .g-course.c3 { background:rgba(249,115,22,.18); color:#ffbe8a; }
+body[data-theme="mamba"] .g-course.c4 { background:rgba(16,185,129,.18); color:#8be3c4; }
+body[data-theme="mamba"] .g-course.c5 { background:rgba(56,189,248,.18); color:#a5dcff; }
+body[data-theme="mamba"] .g-course.c6 { background:rgba(45,212,191,.18); color:#96e8dc; }
+body[data-theme="mamba"] .g-course.c7 { background:rgba(167,139,250,.20); color:#d4c5ff; }

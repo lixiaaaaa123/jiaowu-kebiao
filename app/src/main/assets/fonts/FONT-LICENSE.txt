@@ -1,0 +1,14 @@
+Fonts bundled with the EVA (初号机) theme:
+
+1. Playfair Display
+   Copyright 2017 The Playfair Display Project Authors
+   (https://github.com/clauseggers/Playfair-Display)
+   Licensed under the SIL Open Font License, Version 1.1.
+
+2. IBM Plex Mono
+   Copyright 2017 IBM Corp. All rights reserved.
+   Licensed under the SIL Open Font License, Version 1.1.
+
+Both fonts are distributed under the SIL Open Font License 1.1:
+https://openfontlicense.org/
+Only the Latin subsets are bundled, renamed as-is from the original WOFF2 files.

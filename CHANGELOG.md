@@ -1,10 +1,38 @@
 # 教务课表 · 开发日志
 
 > 作者：**Lux_** · 反馈 QQ：**2899381628**  
-> 当前正式版：**v1.0.2**（versionCode 3，2026-12-26 正式发布）  
+> 当前正式版：**v1.0.6**（versionCode 7，2026-12-28 正式发布）  
 > 技术栈：**Java（Android 原生）** + **HTML / CSS / JavaScript（WebView 界面）**  
 > 仓库：<https://github.com/lixiaaaaa123/jiaowu-kebiao>
 
+## 正式版 v1.0.6
+
+`2026-12-28` · `versionCode 7` · 类型：视觉修复与体验优化
+
+- **修复今日页天气卡顶部闪绿帧**：初号机主题关闭整页 0.16s 淡入动画，今日页顶部绿板高度单独适配（不再为设置页的通用高度），EVA 卡片、列表项与输入项背景由半透明 `rgba(23,26,33,.95/.96)` 改为实色 `#171a21`，避免切页时壁纸绿块透出。
+- **恢复课表当天整列高亮**：当天列所有格子统一加 `today` 标记，使用各主题 `--today-bg` / `--today-border` 的整列淡渐变与左右 1px 细线，不加左侧 3px 粗条，层级位于当前时间红线与课程块之下；初号机主题为装甲紫纵向渐变 + 淡绿左右细线，表头高亮保留。
+- **状态栏跟随主题与图标明暗**：`MainActivity` 新增 `applyStatusBar`（Android 11+ 使用 `WindowInsetsController.setSystemBarsAppearance`，旧版降级 `setStatusBarColor` / `SYSTEM_UI_FLAG_LIGHT_STATUS_BAR`），`Bridge` 新增 `setStatusBar` 桥接；`app.js` 维护 `STATUS_BAR_STYLE` 并在切换主题和全量渲染时同步，iOS 浅色顶栏自动切深色图标，其余主题深色顶栏配白色图标；`themes.xml` 冷启动默认状态栏改为深炭黑 `#10131A`。
+- **验证**：`node --check app.js` 通过；`tests/core.test.js` 17 项全部通过；Gradle Release 构建通过；模拟器实测今日页、课表第 19 周当天列、设置页及 iOS / 初号机主题状态栏切换正常。签名证书与历史版本一致。
+
+## 正式版 v1.0.5
+
+`2026-12-28` · `versionCode 6` · 类型：主题视觉重写
+
+- **初号机主题接入壁纸**：新增原创抽象壁纸 `eva-wallpaper.webp`，重写 `theme-eva.css`：固定壁纸层、顶部绿色板块、切角卡片、装甲紫选中态与荧光绿强调色；底部导航使用紫色胶囊滑块与自绘 SVG 图标。
+- **字体本地化**：打包 Playfair Display Bold、IBM Plex Mono Regular / SemiBold 字体（附 `fonts/FONT-LICENSE.txt`），不依赖在线字体。
+
+## 正式版 v1.0.4
+
+`2026-12-28` · `versionCode 5` · 类型：主题扩展与弹窗适配
+
+- **新增曼巴、初号机主题**：主题扩展到 6 套（默认 / 深色 / 玻璃 / iOS / 曼巴 / 初号机），外观页主题网格改为 3 列 2 行。
+- **深色弹窗与自绘日期选择器**：弹窗与设置表单适配各主题，日期选择改为应用内深色日历弹层，修复原生白底日期 / 下拉弹窗在深色主题下的刺眼问题。
+
+## 正式版 v1.0.3
+
+`2026-12-26` · `versionCode 4` · 类型：导航动效
+
+- **底栏胶囊滑块**：底部导航改为滑动胶囊 + 图标文字高亮，切换页面时胶囊平滑过渡到目标位置；玻璃主题下补强胶囊对比度与可见性。
 ## 正式版 v1.0.2
 
 `2026-12-26` · `versionCode 3` · 类型：兼容性修复（柳职大新版统一身份认证）

@@ -400,6 +400,14 @@ public class Bridge {
         });
     }
 
+    /** 同步原生状态栏颜色与图标深浅，由 JS 在启动/切主题时调用。 */
+    @JavascriptInterface
+    public void setStatusBar(String color, boolean darkIcons) {
+        if (ctx instanceof MainActivity) {
+            ((MainActivity) ctx).applyStatusBar(color, darkIcons);
+        }
+    }
+
     /** 按键轻震动（毫秒），由 JS 在「按键震动」开启时调用。 */
     @JavascriptInterface
     public void vibrate(int ms) {

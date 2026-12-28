@@ -14,3 +14,7 @@ body[data-theme="glass"] .week-tpl, body[data-theme="glass"] #tabbar, body[data-
   border:1px solid rgba(255,255,255,.6);
 }
 body[data-theme="glass"] input, body[data-theme="glass"] select, body[data-theme="glass"] textarea { background:rgba(255,255,255,.75); }
+body[data-theme="glass"] #tabbar .tab-pill::before {
+  background:rgba(255,255,255,.88);
+  box-shadow:0 2px 10px rgba(59,111,212,.18), inset 0 0 0 1px rgba(255,255,255,.95);
+}
