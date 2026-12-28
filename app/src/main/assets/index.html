@@ -89,7 +89,7 @@
       <button type="button" class="card set-item" data-sub="semester">
         <span class="set-item-main">
           <b>学期与提醒</b>
-          <small>开学日期、作息模板与上课提醒</small>
+          <small>多学期管理、作息模板与上课提醒</small>
           <span class="set-item-val" id="sumSemester">第 1 周 8月31日 周一</span>
         </span>
         <span class="set-chev">›</span>
@@ -164,11 +164,12 @@
       <div class="set-sub-head">
         <button type="button" class="set-back">‹ 返回</button>
         <h2>学期与提醒</h2>
-        <p>开学日期、作息模板与上课提醒</p>
+        <p>切换当前学期，管理各学期开学日期、作息模板与上课提醒</p>
       </div>
       <div class="card set-card">
-        <div class="set-row"><span>开学日期（第1周周一）</span><input type="date" id="semStart" readonly></div>
-        <div class="sem-hint"><span class="sem-hint-ico">⚠️</span><span><b>开学日期需准确设置</b>：请按学校校历填写第 1 周周一，填错会让「本周」和周次整体错位，导致课程提前出现或消失。</span></div>
+        <div class="set-row"><span>学期列表 <small class="muted">（课程与考试按学期分开）</small></span><button type="button" class="mini" id="addSemBtn">＋ 添加学期</button></div>
+        <div id="semList"></div>
+        <div class="sem-hint"><span class="sem-hint-ico">⚠️</span><span><b>开学日期需准确设置</b>：请按学校校历选择第 1 周周一，填错会让周次整体错位；切到非当前学期时，课表默认停在第 1 周，不显示今天高亮和当前时间红线。</span></div>
       </div>
       <div class="sec-title">作息模板</div>
       <div class="tpl-fold" id="tplFold">

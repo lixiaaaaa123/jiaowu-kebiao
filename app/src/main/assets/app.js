@@ -18,6 +18,10 @@ const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 
 const dow = d => ((d.getDay() + 6) % 7) + 1; // 周一=1
 const fmtMD = d => (d.getMonth() + 1) + '月' + d.getDate() + '日';
 const fmtYMD = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseYMD = s => {
+  const a = String(s || '').split('-').map(Number);
+  return new Date(a[0] || 2026, (a[1] || 1) - 1, a[2] || 1);
+};
 function fmtSyncTime(ts) {
   try {
     const d = new Date(ts);
@@ -72,9 +76,14 @@ const DEFAULTS = {
   semesterStart: '2026-08-31', season: DEFAULT_TEMPLATE, theme: 'default',
   remindOn: true, lead: 10, autoSync: true, lastSync: 0, lastErr: '', weatherOn: false, weatherCity: null,
   soundOn: true, vibrateOn: true, autoUpdateCheck: true,
-  courses: [], exams: [], grades: [], countdowns: []
+  courses: [], exams: [], grades: [], countdowns: [], semesters: [], activeSemId: ''
 };
 let S = null;
+function defaultSemesterName(start) {
+  const [y, m] = String(start || '2026-08-31').split('-').map(Number);
+  if (!y || !m) return '2026-2027 第1学期';
+  return m >= 8 ? (y + '-' + (y + 1) + ' 第1学期') : ((y - 1) + '-' + y + ' 第2学期');
+}
 function load() {
   let s = null, fromRaw = false;
   try {
@@ -110,22 +119,76 @@ function load() {
       const fit = preferredTemplateFor(maxP);
       if (fit) { s.season = fit.id; dirty = true; }
     }
-    if (dirty) { try { localStorage.setItem(stateKey(), JSON.stringify(s)); } catch (e) {} }
   }
+  // v1.0.7：多学期容器；旧状态自动迁移为第一条学期
+  if (!Array.isArray(s.semesters) || !s.semesters.length) {
+    const id = 'sem_' + uid();
+    const start = /^\d{4}-\d{2}-\d{2}$/.test(s.semesterStart || '') ? s.semesterStart : '2026-08-31';
+    s.semesters = [{
+      id, name: defaultSemesterName(start), start,
+      courses: Array.isArray(s.courses) ? s.courses : [],
+      exams: Array.isArray(s.exams) ? s.exams : []
+    }];
+    s.activeSemId = id;
+    dirty = true;
+  }
+  s.semesters.forEach(sm => {
+    if (!sm.id) sm.id = 'sem_' + uid();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sm.start || '')) sm.start = s.semesterStart || '2026-08-31';
+    if (!sm.name || !String(sm.name).trim()) sm.name = defaultSemesterName(sm.start);
+    if (!Array.isArray(sm.courses)) sm.courses = [];
+    if (!Array.isArray(sm.exams)) sm.exams = [];
+  });
+  let act = s.semesters.find(x => x.id === s.activeSemId);
+  if (!act) { act = s.semesters[0]; s.activeSemId = act.id; dirty = true; }
+  s.courses = act.courses;
+  s.exams = act.exams;
+  s.semesterStart = act.start;
   s.weatherCity = resolveWeatherCity(s.weatherCity);
+  if (fromRaw && dirty) { try { localStorage.setItem(stateKey(), JSON.stringify(s)); } catch (e) {} }
   return s;
 }
-function save() { localStorage.setItem(stateKey(), JSON.stringify(S)); }
-
-function semStart() {
-  const [y, m, d] = S.semesterStart.split('-').map(Number);
-  return new Date(y, m - 1, d);
+function syncActiveSemester() {
+  if (!S || !Array.isArray(S.semesters)) return;
+  const sm = S.semesters.find(x => x.id === S.activeSemId) || S.semesters[0];
+  if (!sm) return;
+  sm.courses = S.courses || [];
+  sm.exams = S.exams || [];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(S.semesterStart || '')) sm.start = S.semesterStart;
 }
+function save() { syncActiveSemester(); localStorage.setItem(stateKey(), JSON.stringify(S)); }
+
+function semStart() { return parseYMD(S.semesterStart); }
 function weekNo(date) {
   const diff = Math.floor((sod(date) - sod(semStart())) / DAY);
   return Math.floor(diff / 7) + 1;
 }
+function activeSem() {
+  return (S.semesters || []).find(x => x.id === S.activeSemId) || null;
+}
+function latestStartedSemester(now) {
+  const today = sod(now || new Date()).getTime();
+  let best = null, bestT = -Infinity;
+  (S.semesters || []).forEach(sm => {
+    const t = parseYMD(sm.start).getTime();
+    if (t <= today && (t > bestT || !best)) { best = sm; bestT = t; }
+  });
+  return best;
+}
+function semesterIsActualCurrent(sm, now) {
+  const best = latestStartedSemester(now);
+  return !!(best && sm && best.id === sm.id);
+}
+function activeSemesterIsCurrent(now) {
+  return semesterIsActualCurrent(activeSem(), now);
+}
+function baseWeek(now) {
+  if (!activeSemesterIsCurrent(now)) return 1;
+  const w = weekNo(now);
+  return w >= 1 ? w : 1;
+}
 function coursesOn(date) {
+  if (!activeSemesterIsCurrent(date)) return [];
   const w = weekNo(date), d = dow(date);
   return S.courses.filter(c => c.day === d && inWeeks(c.weeks, w))
     .sort((a, b) => a.start - b.start);
@@ -342,7 +405,16 @@ function renderToday() {
   const now = new Date();
   $('#todayDate').textContent = fmtMD(now) + ' 周' + WEEK_CN[dow(now) - 1];
   $('#todayLunar').textContent = lunarOf(now);
-  $('#weekBadge').textContent = '第' + weekNo(now) + '周';
+  const isCur = activeSemesterIsCurrent(now);
+  const sem = activeSem();
+  $('#weekBadge').textContent = isCur ? '第' + weekNo(now) + '周' : '非当前学期';
+  if (!isCur) {
+    $('#todayCount').textContent = '';
+    $('#todayList').innerHTML = '<div class="empty">今天不在当前选中的学期内<br>当前选中的是「' + esc(sem ? sem.name : '') + '」<br>可在「设置 → 学期与提醒」切回当前学期</div>';
+    const nx = $('#nextCard'); if (nx) nx.hidden = true;
+    renderCdCard();
+    return;
+  }
   const list = coursesOn(now);
   const P = periods();
   $('#todayCount').textContent = list.length ? list.length + ' 节' : '';
@@ -441,7 +513,7 @@ function examTimeToY(mins, P, rowH) {
 }
 // 在课表格子上叠加考试块：按星期列定位、按考试起止时间拉伸高度；同一时段多场考试并排
 function layoutWeekExams(g, off, P, rowH, now) {
-  const base = addDays(semStart(), (weekNo(now) - 1 + weekOffset + off) * 7);
+  const base = addDays(semStart(), (baseWeek(now) - 1 + weekOffset + off) * 7);
   const byDay = {};
   (S.exams || []).forEach(e => {
     if (!e || !e.date || !e.time) return;
@@ -517,13 +589,14 @@ function layoutWeekExams(g, off, P, rowH, now) {
 }
 
 function weekGridHTML(off, P, now) {
-  const base = addDays(semStart(), (weekNo(now) - 1 + weekOffset + off) * 7);
+  const base = addDays(semStart(), (baseWeek(now) - 1 + weekOffset + off) * 7);
   const w = weekNo(base);
+  const curToday = activeSemesterIsCurrent(now);
   let html = '<div class="g-head g-head-corner" style="grid-column:1;grid-row:1"></div>';
   let todayD = 0;
   for (let d = 1; d <= 7; d++) {
     const date = addDays(base, d - 1);
-    const isToday = fmtYMD(date) === fmtYMD(now);
+    const isToday = curToday && fmtYMD(date) === fmtYMD(now);
     if (isToday) todayD = d;
     const dateTxt = (date.getMonth() + 1) + '/' + date.getDate();
     const headTxt = '周' + WEEK_CN[d - 1];
@@ -588,20 +661,24 @@ function renderWeek() {
     g.innerHTML = weekGridHTML(off, P, now);
     layoutWeekExams(g, off, P, rowH, now);
   });
-  const w = weekNo(addDays(semStart(), (weekNo(now) - 1 + weekOffset) * 7));
+  const isCur = activeSemesterIsCurrent(now);
+  const w = weekNo(addDays(semStart(), (baseWeek(now) - 1 + weekOffset) * 7));
   $('#wLabel').textContent = '第 ' + w + ' 周';
   const wNow = $('#wNow');
-  if (wNow) wNow.hidden = weekOffset === 0;
+  if (wNow) {
+    wNow.hidden = weekOffset === 0;
+    wNow.textContent = isCur ? '回本周' : '回第1周';
+  }
   const hint = $('#weekHint');
   if (hint) {
     const noCourses = !S.courses.length;
     hint.hidden = !noCourses;
     if (noCourses) hint.innerHTML = '还没有课表 · 点空白格手动添加，或 <button type="button" class="link-btn" id="weekCxImport">从学习通导入课表</button>';
   }
-  // 当前时间线（只画在中间那页上）：当前周任何时间都显示，不隐藏；状态与今日页共用 dayState
+  // 当前时间线（只画在中间那页上）：仅当前学期且停在本周时显示；状态与今日页共用 dayState
   const line = $('#nowline');
   if (line) {
-    if (weekOffset === 0) {
+    if (isCur && weekOffset === 0) {
       const ds = dayState(coursesOn(now), now, P);
       line.dataset.phase = ds.phase;
       line.hidden = false;
@@ -894,7 +971,7 @@ function renderMe() {
   asw.checked = !!S.autoSync;
   asw.disabled = isWebActive;
   if (asw.parentElement) asw.parentElement.style.display = isWebActive ? 'none' : '';
-  $('#semStart').value = S.semesterStart;
+  renderSemesterList();
   $('#remindOn').checked = !!S.remindOn;
   $('#lead').value = String(S.lead);
   $('#soundOn').checked = !!S.soundOn;
@@ -923,7 +1000,8 @@ function renderMe() {
   }
   setTxt('#sumSchool', schoolSum);
   const sd = semStart();
-  setTxt('#sumSemester', '第 1 周 ' + fmtMD(sd) + ' 周' + WEEK_CN[dow(sd) - 1] + ' · ' + (S.remindOn ? '提前' + S.lead + '分钟提醒' : '提醒已关闭'));
+  const semNow = activeSem();
+  setTxt('#sumSemester', (semNow ? semNow.name + ' · ' : '') + (activeSemesterIsCurrent(new Date()) ? '当前学期' : '非当前学期') + ' · 第 1 周 ' + fmtMD(sd) + ' 周' + WEEK_CN[dow(sd) - 1] + ' · ' + (S.remindOn ? '提前' + S.lead + '分钟提醒' : '提醒已关闭'));
   setTxt('#sumAppearance', (themeNames[S.theme] || '默认') + '主题 · 天气' + (S.weatherOn ? '开启' : '关闭') + ' · 倒数日 ' + S.countdowns.length + ' 个');
   setTxt('#sumTouch', (S.soundOn || S.vibrateOn)
     ? ('音效' + (S.soundOn ? '开启' : '关闭') + ' · 震动' + (S.vibrateOn ? '开启' : '关闭'))
@@ -955,6 +1033,124 @@ function renderMe() {
   renderTopbar();
 }
 
+/* ---------- 学期管理（多学期切换） ---------- */
+function renderSemesterList() {
+  const box = $('#semList');
+  if (!box) return;
+  const nowCur = latestStartedSemester(new Date());
+  const list = (S.semesters || []).slice().sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  box.innerHTML = list.map(sm => {
+    const on = sm.id === S.activeSemId;
+    const sd = parseYMD(sm.start);
+    const curTag = nowCur && nowCur.id === sm.id && !on ? '<span class="sem-tag">当前学期</span>' : '';
+    return '<div class="sem-row' + (on ? ' on' : '') + '" data-id="' + esc(sm.id) + '">' +
+      '<div class="sem-main"><div class="sem-name"><span>' + esc(sm.name) + '</span>' +
+      (on ? '<span class="badge">使用中</span>' : '') + curTag + '</div>' +
+      '<div class="sem-sub">第1周 ' + fmtMD(sd) + ' 周' + WEEK_CN[dow(sd) - 1] + ' · ' + sm.courses.length + ' 门课 · ' + sm.exams.length + ' 场考试</div></div>' +
+      (!on ? '<button type="button" class="mini" data-sem-act="switch">切换</button>' : '') +
+      '<button type="button" class="mini" data-sem-act="edit">编辑</button></div>';
+  }).join('');
+}
+function nextSemesterDefaultStart() {
+  const list = S.semesters || [];
+  if (!list.length) return S.semesterStart || '2026-08-31';
+  let latest = list[0];
+  list.forEach(x => { if (parseYMD(x.start) > parseYMD(latest.start)) latest = x; });
+  return fmtYMD(addDays(parseYMD(latest.start), 26 * 7));
+}
+function switchSemester(id) {
+  if (!id || id === S.activeSemId) return;
+  const target = (S.semesters || []).find(x => x.id === id);
+  if (!target) return;
+  syncActiveSemester();
+  S.activeSemId = target.id;
+  S.courses = target.courses || [];
+  S.exams = target.exams || [];
+  S.semesterStart = target.start;
+  weekOffset = 0; gradeTerm = '';
+  save(); renderAll(); pushReminders();
+  toast('已切换到「' + target.name + '」');
+}
+function openSemesterSheet(editId) {
+  const editing = editId ? (S.semesters || []).find(x => x.id === editId) : null;
+  const start = editing ? editing.start : nextSemesterDefaultStart();
+  const name = editing ? editing.name : defaultSemesterName(start);
+  const isActive = !!(editing && editing.id === S.activeSemId);
+  const mask = openSheet(
+    '<h3>' + (editing ? '编辑学期' : '添加学期') + '</h3>' +
+    '<div class="f-row"><label>学期名称</label><input id="semName" value="' + esc(name) + '" placeholder="如：2026-2027 第2学期"></div>' +
+    '<div class="f-row"><label>开学日期（第1周周一）</label><input type="date" id="semDate" value="' + esc(start) + '" readonly></div>' +
+    (editing
+      ? '<div class="muted" style="line-height:1.7">该学期已有 ' + editing.courses.length + ' 门课程、' + editing.exams.length + ' 场考试' + (isActive ? '（使用中）' : '') + '。</div>'
+      : '<div class="muted" style="line-height:1.7">新学期的课程和考试独立保存，不影响其他学期；添加后会自动切换到新学期。</div>') +
+    '<div class="btns">' +
+      (editing && S.semesters.length > 1 ? '<button type="button" class="del" id="semDel">删除</button>' : '') +
+      '<button type="button" class="cancel" id="semCancel">取消</button>' +
+      '<button type="button" class="ok" id="semOk">' + (editing ? '保存' : '添加并切换') + '</button></div>');
+  mask.querySelector('#semCancel').onclick = closeSheet;
+  if (!editing) {
+    let autoName = name;
+    mask.querySelector('#semDate').addEventListener('change', e => {
+      const nm = mask.querySelector('#semName');
+      const v = nm ? nm.value.trim() : '';
+      const nextAuto = defaultSemesterName(e.target.value);
+      if (nm && (!v || v === autoName)) nm.value = nextAuto;
+      autoName = nextAuto;
+    });
+  }
+  mask.querySelector('#semOk').onclick = () => {
+    const nm = mask.querySelector('#semName').value.trim();
+    const st = mask.querySelector('#semDate').value;
+    if (!nm) { toast('学期名称必填'); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(st)) { toast('请选择开学日期'); return; }
+    if (!editing) {
+      syncActiveSemester();
+      const id = 'sem_' + uid();
+      const obj = { id, name: nm, start: st, courses: [], exams: [] };
+      S.semesters.push(obj);
+      S.activeSemId = id;
+      S.courses = obj.courses;
+      S.exams = obj.exams;
+      S.semesterStart = st;
+    } else {
+      editing.name = nm;
+      editing.start = st;
+      if (editing.id === S.activeSemId) S.semesterStart = st;
+    }
+    weekOffset = 0; gradeTerm = '';
+    save(); closeSheet(); renderAll(); pushReminders();
+    toast(editing ? '学期已更新' : '已添加并切换到「' + nm + '」');
+  };
+  if (editing && S.semesters.length > 1) mask.querySelector('#semDel').onclick = () => confirmDeleteSemester(editing.id);
+}
+function confirmDeleteSemester(id) {
+  const sm = (S.semesters || []).find(x => x.id === id);
+  if (!sm) return;
+  if (S.semesters.length <= 1) { toast('至少保留一个学期'); return; }
+  const wasActive = id === S.activeSemId;
+  const mask = openSheet(
+    '<h3>删除学期？</h3>' +
+    '<div class="muted" style="line-height:1.8">将删除「' + esc(sm.name) + '」及其中的 <b>' + sm.courses.length + '</b> 门课程、<b>' + sm.exams.length + '</b> 场考试，不可恢复。</div>' +
+    '<div class="btns"><button type="button" class="cancel" id="semDelCancel">取消</button><button type="button" class="del" id="semDelOk">删除</button></div>');
+  mask.querySelector('#semDelCancel').onclick = closeSheet;
+  mask.querySelector('#semDelOk').onclick = () => {
+    S.semesters = S.semesters.filter(x => x.id !== id);
+    if (wasActive) {
+      let next = latestStartedSemester(new Date());
+      if (!next || !S.semesters.some(x => x.id === next.id)) {
+        next = S.semesters.slice().sort((a, b) => String(a.start).localeCompare(String(b.start)))[0];
+      }
+      S.activeSemId = next.id;
+      S.courses = next.courses || [];
+      S.exams = next.exams || [];
+      S.semesterStart = next.start;
+    }
+    weekOffset = 0; gradeTerm = '';
+    save(); closeSheet(); renderAll(); pushReminders();
+    toast(wasActive ? '已删除学期并切换到「' + (activeSem() ? activeSem().name : '') + '」' : '已删除学期');
+  };
+}
+
 /* 顶栏：课表页显示“本周课程”和整周摘要，其余页显示 App 名与学校状态 */
 function renderTopbar() {
   const weekOn = $('#page-week').classList.contains('on');
@@ -963,14 +1159,22 @@ function renderTopbar() {
   if (badge) badge.style.display = weekOn ? 'none' : '';
   if (weekOn) {
     const now = new Date();
-    const base = addDays(semStart(), (weekNo(now) - 1 + weekOffset) * 7);
+    const isCur = activeSemesterIsCurrent(now);
+    const base = addDays(semStart(), (baseWeek(now) - 1 + weekOffset) * 7);
     const w = weekNo(base);
     const end = addDays(base, 6);
     const list = S.courses.filter(c => inWeeks(c.weeks, w));
     const periodsCount = list.reduce((n, c) => n + Math.max(1, c.len || 1), 0);
     const range = (base.getMonth() + 1) + '月' + base.getDate() + '日 – ' + (end.getMonth() + 1) + '月' + end.getDate() + '日';
-    $('#tbTitle').textContent = weekOffset === 0 ? '本周课程' : '第 ' + w + ' 周课程';
-    $('#tbSub').textContent = '第 ' + w + ' 周 · ' + range + ' · ' + (list.length ? list.length + ' 次课 · ' + periodsCount + ' 节' : '本周无课');
+    const summary = list.length ? list.length + ' 次课 · ' + periodsCount + ' 节' : (isCur ? '本周无课' : '无课');
+    if (isCur) {
+      $('#tbTitle').textContent = weekOffset === 0 ? '本周课程' : '第 ' + w + ' 周课程';
+      $('#tbSub').textContent = '第 ' + w + ' 周 · ' + range + ' · ' + summary;
+    } else {
+      const sm = activeSem();
+      $('#tbTitle').textContent = '第 ' + w + ' 周课程';
+      $('#tbSub').textContent = (sm ? sm.name + ' · ' : '') + range + ' · ' + summary;
+    }
   } else {
     $('#tbTitle').textContent = '教务课表';
     const cxImported = S.courses.some(c => c.source === 'chaoxing');
@@ -1377,15 +1581,26 @@ function openChaoxingSheet() {
   function drawPreview(resp, parsed) {
     const cur = resp.curriculum || {};
     const adapted = chaoxingAdaptCourses(parsed);
-    const rows = chaoxingAnalyzeRows(adapted.courses, S.courses);
+    const year = parseInt(cur.schoolYear, 10);
+    const termName = year ? (year + '-' + (year + 1) + ' 第' + (String(cur.semester) === '2' ? '2' : '1') + '学期') : '';
+    const findSemByName = name => {
+      const norm = s => String(s || '').replace(/\s+/g, '');
+      const key = norm(name);
+      return (S.semesters || []).find(x => norm(x.name) === key) || null;
+    };
+    const targetSem = termName ? findSemByName(termName) : null;
+    const targetIsNew = !!(termName && !targetSem);
+    const targetNewStart = targetIsNew ? nextSemesterDefaultStart() : '';
+    const targetCourses = targetSem ? targetSem.courses : (targetIsNew ? [] : S.courses);
+    const rows = chaoxingAnalyzeRows(adapted.courses, targetCourses);
     const ready = rows.filter(x => !x.dup);
     const dupN = rows.length - ready.length;
     const conflictN = ready.filter(x => x.conflict).length;
-    const alignDate = cur.firstWeekDate && cur.firstWeekDate !== S.semesterStart ? cur.firstWeekDate : '';
-    const hasOther = S.courses.some(c => c.source !== 'chaoxing');
+    const baseStart = targetSem ? targetSem.start : (targetIsNew ? targetNewStart : S.semesterStart);
+    const alignDate = cur.firstWeekDate && cur.firstWeekDate !== baseStart ? cur.firstWeekDate : '';
+    const hasOther = targetCourses.some(c => c.source !== 'chaoxing');
     const alignDefault = !!alignDate && !hasOther;
-    const year = parseInt(cur.schoolYear, 10);
-    const term = year ? (year + '-' + (year + 1) + ' 第' + (String(cur.semester) === '2' ? '2' : '1') + '学期') : '学习通课表';
+    const term = termName || '当前选中的学期';
     const meta = [term];
     if (cur.currentWeek) meta.push('当前第 ' + cur.currentWeek + ' 周');
     meta.push(rows.length + ' 条课程安排');
@@ -1406,12 +1621,14 @@ function openChaoxingSheet() {
     const notes = [];
     if (dupN) notes.push('已存在 ' + dupN + ' 条，自动跳过');
     if (conflictN) notes.push(conflictN + ' 条与现有课表时间冲突，已标出');
+    if (targetIsNew) notes.push('将新建学期「' + termName + '」并切换过去');
+    else if (targetSem && targetSem.id !== S.activeSemId) notes.push('将切换到已有学期「' + targetSem.name + '」');
     if (adapted.switched) notes.push('将自动切换到「' + adapted.switched.label + '」作息模板');
     if (adapted.clipped) notes.push(adapted.clipped + ' 条超出模板节次，已压缩到末节');
     if (notes.length) html += '<div class="cx-note">' + esc(notes.join('；')) + '</div>';
     if (alignDate) {
       html += '<label class="switch-row cx-align"><span>按学习通第 1 周对齐开学日期（' + alignDate + '）' +
-        (hasOther ? '<br><small class="muted">当前已有其他来源课程，勾选会同时改变它们的周次</small>' : '') +
+        (hasOther ? '<br><small class="muted">该学期已有其他来源课程，勾选会同时改变它们的周次</small>' : '') +
         '</span><input type="checkbox" id="cxAlign"' + (alignDefault ? ' checked' : '') + '></label>';
     }
     html += '<div class="btns"><button type="button" class="cancel" id="cxBack">返回</button>' +
@@ -1428,17 +1645,43 @@ function openChaoxingSheet() {
         id: uid(), name: c.name, teacher: c.teacher, room: c.room,
         day: c.day, start: c.start, len: c.len, weeks: c.weeks, source: 'chaoxing'
       }));
+      syncActiveSemester();
+      let switchedName = '';
+      let dest = targetSem;
+      if (termName) {
+        if (!dest) {
+          dest = {
+            id: 'sem_' + uid(), name: termName,
+            start: useAlign ? alignDate : targetNewStart,
+            courses: [], exams: []
+          };
+          S.semesters.push(dest);
+        } else if (useAlign) {
+          dest.start = alignDate;
+        }
+        if (S.activeSemId !== dest.id) {
+          S.activeSemId = dest.id;
+          S.courses = dest.courses || [];
+          S.exams = dest.exams || [];
+          S.semesterStart = dest.start;
+          switchedName = dest.name;
+        } else if (useAlign) {
+          S.semesterStart = alignDate;
+        }
+      } else if (useAlign) {
+        S.semesterStart = alignDate;
+      }
       if (adapted.switched) S.season = adapted.switched.id;
-      if (useAlign) S.semesterStart = alignDate;
       S.courses = S.courses.concat(add);
       save();
       closeSheet();
-      weekOffset = 0;
+      weekOffset = 0; gradeTerm = '';
       renderAll();
       pushReminders();
       const parts = ['已导入 ' + add.length + ' 条学习通课程'];
       if (dupN) parts.push('跳过 ' + dupN + ' 条重复');
       if (conflictN) parts.push(conflictN + ' 条冲突');
+      if (switchedName) parts.push('已切换到「' + switchedName + '」');
       if (adapted.switched) parts.push('已切到 ' + adapted.switched.label + ' 模板');
       if (useAlign) parts.push('开学日期已对齐 ' + alignDate);
       toast(parts.join(' · '));
@@ -2024,10 +2267,11 @@ function confirmRemoveSchool(id) {
 /* ---------- 删除学习通导入的课表 ---------- */
 function confirmClearChaoxing() {
   const list = S.courses.filter(c => c.source === 'chaoxing');
-  if (!list.length) { toast('当前没有学习通课程'); return; }
+  if (!list.length) { toast('当前学期没有学习通课程'); return; }
+  const sm = activeSem();
   const mask = openSheet(
     '<h3>删除学习通课表？</h3>' +
-    '<div class="muted" style="line-height:1.8">将删除从学习通导入的 <b>' + list.length + '</b> 条课程；教务同步的课程、手动添加的课程和考试安排都不受影响。</div>' +
+    '<div class="muted" style="line-height:1.8">将删除当前学期' + (sm ? '「' + esc(sm.name) + '」' : '') + '中从学习通导入的 <b>' + list.length + '</b> 条课程；教务同步的课程、手动添加的课程和考试安排都不受影响。</div>' +
     '<div class="btns"><button class="cancel" id="cxClearCancel">取消</button><button class="del" id="cxClearOk">删除</button></div>');
   mask.querySelector('#cxClearCancel').onclick = closeSheet;
   mask.querySelector('#cxClearOk').onclick = () => {
@@ -2568,7 +2812,17 @@ function bindEvents() {
     e.preventDefault(); e.stopPropagation();
     if (Date.now() - _pickOpenAt > 600) openSelectPicker(sel);
   }, true);
-  $('#semStart').onchange = e => { if (e.target.value) { S.semesterStart = e.target.value; save(); renderAll(); pushReminders(); toast('开学日期已更新'); } };
+  const addSemBtn = $('#addSemBtn');
+  if (addSemBtn) addSemBtn.onclick = () => openSemesterSheet();
+  const semList = $('#semList');
+  if (semList) semList.addEventListener('click', e => {
+    const row = e.target.closest('.sem-row');
+    const btn = e.target.closest('button[data-sem-act]');
+    if (!row || !btn) return;
+    const id = row.dataset.id;
+    if (btn.dataset.semAct === 'switch') switchSemester(id);
+    else if (btn.dataset.semAct === 'edit') openSemesterSheet(id);
+  });
   $('#remindOn').onchange = e => { S.remindOn = e.target.checked; save(); renderMe(); pushReminders(); toast(S.remindOn ? '上课提醒已开启' : '上课提醒已关闭'); };
   $('#lead').onchange = e => { S.lead = +e.target.value; save(); renderMe(); pushReminders(); };
   $('#testNotify').onclick = () => { if (window.KB) KB.testNotify(); toast('已发送测试通知'); };
