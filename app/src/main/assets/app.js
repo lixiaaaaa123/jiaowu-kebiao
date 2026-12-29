@@ -28,6 +28,12 @@ function fmtSyncTime(ts) {
     return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   } catch (e) { return ''; }
 }
+function fmtSyncBadge(ts) {
+  try {
+    const d = new Date(ts);
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  } catch (e) { return ''; }
+}
 const WEEK_CN = ['一', '二', '三', '四', '五', '六', '日'];
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -90,9 +96,14 @@ function load() {
     const raw = localStorage.getItem(stateKey());
     if (raw) {
       fromRaw = true;
-      s = Object.assign({}, DEFAULTS, JSON.parse(raw));
-      // 旧版把第1周周一默认成 9/7（实为第2周，柳职大第1周从 8/31 起），升级时自动纠正
-      if (s.semesterStart === '2026-09-07') s.semesterStart = '2026-08-31';
+      const old = JSON.parse(raw);
+      const legacySingle = !Array.isArray(old.semesters) || !old.semesters.length;
+      s = Object.assign({}, DEFAULTS, old);
+      // 旧版把第1周周一默认成 9/7（实为第2周，柳职大第1周从 8/31 起），仅对旧单学期状态的柳职大档案纠正；
+      // 不碰已有 semesters 的 v1.0.7+ 状态，也不误伤其他学校（如广西现代第1周本身就是 9/7）。
+      if (legacySingle && schoolKindOf(ACTIVE) === 'liuzhi' && s.semesterStart === '2026-09-07') {
+        s.semesterStart = '2026-08-31';
+      }
       // 旧版三套作息（冬季/夏季/柳职大）迁移到模板
       if (LEGACY_SEASON[s.season]) s.season = LEGACY_SEASON[s.season];
       if (!PERIODS[s.season]) s.season = DEFAULT_TEMPLATE;
@@ -984,31 +995,43 @@ function renderMe() {
 
   // 3) 设置主页摘要 + 二级页数据
   const setTxt = (sel, txt) => { const el = $(sel); if (el) el.textContent = txt; };
+  const setBadge = (sel, txt) => {
+    const el = $(sel);
+    if (!el) return;
+    el.textContent = txt || '';
+    el.style.display = txt ? '' : 'none';
+  };
   const themeNames = { default: '默认', dark: '深色', glass: '玻璃', ios: 'iOS', mamba: '曼巴', eva: '初号机' };
-  const syncTxt = S.lastSync ? fmtSyncTime(S.lastSync) : '';
-  let schoolSum;
+  const syncShort = S.lastSync ? fmtSyncBadge(S.lastSync) : '';
+  let schoolSum, schoolBadge = '';
   if (ACTIVE) {
     const st = ACTIVE.vendor === 'zf' ? (isZfWebAuthProfile(ACTIVE) ? '新版统一认证'
       : (ACTIVE.hasPass ? '已绑定' : '未绑定账号'))
       : (isWebVendor(ACTIVE.vendor) ? '网页登录导入' : '手动档案');
-    schoolSum = ACTIVE.school + ' · ' + st + (syncTxt ? ' · 上次同步 ' + syncTxt : ' · 尚未同步');
+    schoolSum = ACTIVE.school + ' · ' + st;
     if (cxCount) schoolSum += ' · 学习通 ' + cxCount + ' 条';
+    if (syncShort) schoolBadge = '已同步 ' + syncShort;
+    else schoolBadge = isWebActive ? '未导入' : (ACTIVE.vendor === 'zf' ? '未同步' : '');
   } else if (cxCount) {
     schoolSum = '学习通课表 ' + cxCount + ' 条 · 未绑定教务';
   } else {
     schoolSum = '未添加学校';
   }
   setTxt('#sumSchool', schoolSum);
+  setBadge('#badgeSchool', schoolBadge);
   const sd = semStart();
   const semNow = activeSem();
-  setTxt('#sumSemester', (semNow ? semNow.name + ' · ' : '') + (activeSemesterIsCurrent(new Date()) ? '当前学期' : '非当前学期') + ' · 第 1 周 ' + fmtMD(sd) + ' 周' + WEEK_CN[dow(sd) - 1] + ' · ' + (S.remindOn ? '提前' + S.lead + '分钟提醒' : '提醒已关闭'));
-  setTxt('#sumAppearance', (themeNames[S.theme] || '默认') + '主题 · 天气' + (S.weatherOn ? '开启' : '关闭') + ' · 倒数日 ' + S.countdowns.length + ' 个');
+  setTxt('#sumSemester', (semNow ? semNow.name + ' · ' : '') + '开学 ' + fmtMD(sd) + (activeSemesterIsCurrent(new Date()) ? '' : ' · 非当前'));
+  setBadge('#badgeSemester', S.remindOn ? '提前' + S.lead + '分钟' : '提醒关闭');
+  let appSum = (themeNames[S.theme] || '默认') + '主题 · 天气' + (S.weatherOn ? '开启' : '关闭');
+  if (S.countdowns.length) appSum += ' · 倒数日 ' + S.countdowns.length + ' 个';
+  setTxt('#sumAppearance', appSum);
   setTxt('#sumTouch', (S.soundOn || S.vibrateOn)
     ? ('音效' + (S.soundOn ? '开启' : '关闭') + ' · 震动' + (S.vibrateOn ? '开启' : '关闭'))
     : '音效与震动均已关闭');
-  setTxt('#sumData', S.courses.length + ' 门课程 · ' + S.exams.length + ' 场考试 · ' + S.grades.length + ' 条成绩');
+  setTxt('#sumData', '本地数据 · 教务密码本机加密');
   const ver = appVer();
-  setTxt('#sumAbout', '版本 ' + ver);
+  setTxt('#sumAbout', '版本 ' + ver + ' · 检查更新');
   setTxt('#ver', ver);
   setTxt('#abVer', ver);
   setTxt('#abVer2', 'v' + ver);

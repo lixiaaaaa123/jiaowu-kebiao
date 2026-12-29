@@ -35,20 +35,14 @@ body[data-theme="eva"] #evaWall::before {
   background:#11141a url("eva-wallpaper.webp") center top / auto 118% no-repeat;
   filter:saturate(.98) contrast(1.02);
 }
-/* 顶部信号绿海报板：给今日页日期与设置页大标题提供稳定黑字底 */
+/* 顶部信号绿海报板：仅今日页日期使用（设置页不再铺绿板，避免压住第一张卡片） */
 body[data-theme="eva"] #evaWall i { display:none; }
-body[data-theme="eva"][data-tab="today"] #evaWall i,
-body[data-theme="eva"][data-tab="me"]:not(.set-sub-open) #evaWall i {
+body[data-theme="eva"][data-tab="today"] #evaWall i {
   display:block; position:absolute; left:0; right:0; top:0; z-index:2;
-  height:calc(var(--kb-top) + 64px + 96px); background:#63d15b;
+  height:calc(var(--kb-top) + 64px + 82px); background:#63d15b;
   clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),62% calc(100% - 18px),60% 100%,0 100%);
 }
-/* 今日页绿板刚好停在天气卡上沿，不再压到卡片背后 */
-body[data-theme="eva"][data-tab="today"] #evaWall i {
-  height:calc(var(--kb-top) + 64px + 82px);
-}
-body[data-theme="eva"] [data-tab="today"] #evaWall i::after,
-body[data-theme="eva"] [data-tab="me"]:not(.set-sub-open) #evaWall i::after {
+body[data-theme="eva"][data-tab="today"] #evaWall i::after {
   content:""; position:absolute; right:14px; bottom:26px; width:44px; height:6px;
   background:repeating-linear-gradient(90deg,#0d1117 0 8px,transparent 8px 14px); opacity:.55;
 }
@@ -66,7 +60,8 @@ body[data-theme="eva"] #evaWall::after {
 body[data-theme="eva"]:not([data-tab="today"]):not([data-tab="me"]) #evaWall::after {
   background:linear-gradient(180deg, rgba(12,14,18,.82) 0%, rgba(12,14,18,.90) 26%, rgba(12,14,18,.95) 100%);
 }
-/* 设置二级页：同样整页压暗 */
+/* 设置页：去掉顶部绿板，整页改用压暗壁纸，保障卡片可读 */
+body[data-theme="eva"][data-tab="me"] #evaWall::after,
 body[data-theme="eva"][data-tab="me"].set-sub-open #evaWall::after {
   background:linear-gradient(180deg, rgba(12,14,18,.84) 0%, rgba(12,14,18,.94) 30%, rgba(12,14,18,.97) 100%);
 }
@@ -262,21 +257,36 @@ body[data-theme="eva"] .ex-cd { color:#f5a44a; font-family:var(--mono); font-siz
 body[data-theme="eva"] .ex-name { font-weight:700; }
 
 /* ---------- 设置页 ---------- */
-body[data-theme="eva"] .set-hero { padding:2px 6px 12px; }
-body[data-theme="eva"] .set-hero h1 {
-  font-family:var(--serif); font-size:36px; line-height:1.15; font-weight:900; letter-spacing:2px; color:#0c1117;
+body[data-theme="eva"] .set-group-label {
+  margin:11px 4px 7px; gap:8px; color:#8be883; font-family:var(--mono);
+  font-size:10.5px; font-weight:600; letter-spacing:.14em;
 }
-body[data-theme="eva"] .set-hero p { margin-top:5px; font-size:12px; font-weight:600; color:rgba(10,17,13,.74); line-height:1.45; }
+body[data-theme="eva"] .set-group-label:first-child { margin-top:1px; }
+body[data-theme="eva"] .set-group-label::after {
+  height:1px; opacity:1; background:linear-gradient(90deg, rgba(99,209,91,.58), rgba(99,209,91,0));
+}
 body[data-theme="eva"] .set-item {
-  width:100%; border-radius:3px; padding:15px 16px; margin-bottom:11px; color:var(--text);
+  width:100%; border-radius:3px; padding:10px 12px; margin-bottom:8px; gap:10px; color:var(--text);
   background:#171a21; border:1px solid #2d3340; box-shadow:none;
   clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%);
 }
-body[data-theme="eva"] .set-item-main b { font-size:15.5px; font-weight:700; color:#f0f3f6; }
+body[data-theme="eva"] .set-ico {
+  width:32px; height:32px; border-radius:2px; color:#8be883;
+  background:rgba(107,78,140,.28); border:1px solid #343b4a;
+  clip-path:polygon(5px 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%,0 5px);
+}
+body[data-theme="eva"] .set-ico svg { width:18px; height:18px; stroke-width:1.7; }
+body[data-theme="eva"] .set-item-title { gap:6px; }
+body[data-theme="eva"] .set-item-main b { font-size:15px; font-weight:700; color:#f0f3f6; }
 body[data-theme="eva"] .set-item-main small { color:#8e99a9; font-size:12px; }
-body[data-theme="eva"] .set-item-val { color:#c3ccd8; opacity:.92; font-size:12.5px; }
-body[data-theme="eva"] .set-chev { color:#7fe074; font-size:20px; font-family:var(--mono); }
-body[data-theme="eva"] .set-foot { color:#7f8a9a; font-family:var(--mono); font-size:10px; letter-spacing:.02em; }
+body[data-theme="eva"] .set-badge {
+  border-radius:2px; background:rgba(99,209,91,.10); border:1px solid rgba(99,209,91,.28);
+  color:#8be883; font-family:var(--mono); font-size:9.5px; font-weight:600;
+  letter-spacing:.01em; padding:2px 6px;
+}
+body[data-theme="eva"] .set-item-val { color:#aeb9c7; opacity:1; font-size:12px; line-height:1.4; }
+body[data-theme="eva"] .set-chev { color:#7fe074; font-size:18px; font-family:var(--mono); margin-left:2px; }
+body[data-theme="eva"] .set-foot { color:#7f8a9a; font-family:var(--mono); font-size:10px; letter-spacing:.02em; padding:4px 0 12px; }
 body[data-theme="eva"] .set-sub-head { padding:2px 4px 14px; }
 body[data-theme="eva"] .set-back { color:#8be883; font-weight:600; letter-spacing:.02em; }
 body[data-theme="eva"] .set-sub-head h2 { font-family:var(--serif); font-size:28px; font-weight:700; letter-spacing:.6px; color:#f2f5f8; }
@@ -396,9 +406,8 @@ body[data-theme="eva"] #tabbar .tab-pill::before {
 body[data-theme="eva"] #tabbar button { color:#7c8798; font-size:10.5px; letter-spacing:.06em; font-weight:600; gap:3px; }
 body[data-theme="eva"] #tabbar button.on { color:#eef2f6; font-weight:700; }
 body[data-theme="eva"] #tabbar button i { display:none; }
-.tab-svg { display:none; }
 body[data-theme="eva"] #tabbar button .tab-svg {
   display:block; width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.6;
   stroke-linecap:square; stroke-linejoin:miter;
 }
-body[data-theme="eva"] #tabbar button.on .tab-svg { color:#b6ff9a; filter:drop-shadow(0 0 4px rgba(99,209,91,.45)); }
+body[data-theme="eva"] #tabbar button.on .tab-svg { color:#b6ff9a; stroke-width:1.8; filter:drop-shadow(0 0 4px rgba(99,209,91,.45)); }
