@@ -136,15 +136,23 @@ test('periodAt：首节前 / 上课中 / 课间 / 末节后', () => {
   assert.equal(core.periodAt(core.toMin('22:00'), P12).phase, 'after');
 });
 
-test('nowlineY：首节前停在首节，末节后停在末节，过程单调递增', () => {
+test('nowlineY：首节前/末节后隐藏，课中课间单调递增', () => {
   const rowH = 58;
-  const yBefore = core.nowlineY(core.toMin('07:00'), P12, rowH);
+  assert.equal(core.nowlineY(core.toMin('07:00'), P12, rowH), null);
+  assert.equal(core.nowlineY(core.toMin('08:19'), P12, rowH), null);
   const yStart = core.nowlineY(core.toMin('08:20'), P12, rowH);
-  assert.ok(Math.abs(yBefore - yStart) < 1e-6);
-  const samples = ['08:20', '08:40', '09:00', '09:03', '10:25', '12:15', '14:30', '18:00', '21:40', '22:30']
+  assert.equal(typeof yStart, 'number');
+  const yEnd = core.nowlineY(core.toMin('21:40'), P12, rowH);
+  assert.equal(typeof yEnd, 'number');
+  assert.equal(core.nowlineY(core.toMin('21:41'), P12, rowH), null);
+  assert.equal(core.nowlineY(core.toMin('22:30'), P12, rowH), null);
+  assert.equal(core.nowlineY(core.toMin('08:20'), [], rowH), null);
+  const samples = ['08:20', '08:40', '09:00', '09:03', '10:25', '12:15', '14:30', '18:00', '21:40']
     .map(t => core.nowlineY(core.toMin(t), P12, rowH));
-  for (let i = 1; i < samples.length; i++) assert.ok(samples[i] >= samples[i - 1], 'nowlineY 应单调递增');
-  assert.ok(Math.abs(samples[samples.length - 1] - samples[samples.length - 2]) < 1e-6);
+  for (let i = 1; i < samples.length; i++) {
+    assert.equal(typeof samples[i], 'number');
+    assert.ok(samples[i] >= samples[i - 1], 'nowlineY 应单调递增');
+  }
 });
 
 test('今日页和红线使用同一份作息模板与当前时间', () => {

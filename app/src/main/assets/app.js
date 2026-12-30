@@ -14,6 +14,28 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 const pad = n => (n < 10 ? '0' : '') + n;
 const DAY = 86400000;
 const sod = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+/* ---------- 单校分支配置（main 为多校母版；学校分支由 school-config.js 接管） ---------- */
+const SCHOOL = Object.assign({
+  single: false, id: 'multi', school: '', short: '', appName: '教务课表',
+  base: '', apiRoot: '', vendor: 'manual', ssoUrl: '', template: '', semesterStart: '',
+  weatherCity: null, match: '', whitelistText: '',
+  updateRepo: 'lixiaaaaa123/jiaowu-kebiao', updateTagPrefix: ''
+}, window.SCHOOL_CONFIG || {});
+const IS_SINGLE = !!SCHOOL.single;
+const APP_NAME = SCHOOL.appName || '教务课表';
+function profileMatchesSchool(p) {
+  if (!IS_SINGLE || !p) return false;
+  if (p.school === SCHOOL.school) return true;
+  const blob = [p.school, p.base, p.apiRoot, p.ssoUrl].join(' ');
+  return !!(SCHOOL.match && blob.toLowerCase().indexOf(String(SCHOOL.match).toLowerCase()) >= 0);
+}
+function singleProfilePayload() {
+  return {
+    id: '', school: SCHOOL.school, base: SCHOOL.base || '', apiRoot: SCHOOL.apiRoot || '',
+    vendor: SCHOOL.vendor || 'manual', ssoUrl: SCHOOL.ssoUrl || '', user: '', pass: ''
+  };
+}
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const dow = d => ((d.getDay() + 6) % 7) + 1; // 周一=1
 const fmtMD = d => (d.getMonth() + 1) + '月' + d.getDate() + '日';
@@ -72,14 +94,35 @@ const pDate = (date, p, which) => CORE.pDate(date, p, which, periods());
 let ACTIVE = null;   // 当前学校档案 {id, school, base, apiRoot, vendor, user, hasPass}
 let PROFILES = [];   // 全部学校档案
 function refreshProfiles() {
-  try { PROFILES = JSON.parse(KB.getProfiles() || '[]'); } catch (e) { PROFILES = []; }
+  try {
+    let all = JSON.parse(KB.getProfiles() || '[]');
+    PROFILES = IS_SINGLE ? all.filter(profileMatchesSchool) : all;
+  } catch (e) { PROFILES = []; }
   try { const a = KB.getActiveProfile() || ''; ACTIVE = a ? JSON.parse(a) : null; } catch (e) { ACTIVE = null; }
+  if (IS_SINGLE && (!ACTIVE || !profileMatchesSchool(ACTIVE))) ACTIVE = PROFILES[0] || null;
+}
+function ensureSingleProfile() {
+  if (!IS_SINGLE || !window.KB) return;
+  refreshProfiles();
+  let p = PROFILES.find(profileMatchesSchool);
+  if (!p && typeof KB.saveProfile === 'function') {
+    try { KB.saveProfile(JSON.stringify(singleProfilePayload())); } catch (e) {}
+    refreshProfiles();
+    p = PROFILES.find(profileMatchesSchool);
+  }
+  if (p && typeof KB.switchProfile === 'function') {
+    try {
+      let nativeId = '';
+      try { const na = KB.getActiveProfile() || ''; nativeId = na ? (JSON.parse(na).id || '') : ''; } catch (e) {}
+      if (nativeId !== p.id) { KB.switchProfile(p.id); refreshProfiles(); }
+    } catch (e) {}
+  }
 }
 function stateKey() { return 'gxxd_state_v2_' + (ACTIVE && ACTIVE.id ? ACTIVE.id : 'local'); }
 
 /* ---------- 状态（每个学校档案一份） ---------- */
 const DEFAULTS = {
-  semesterStart: '2026-08-31', season: DEFAULT_TEMPLATE, theme: 'default',
+  semesterStart: SCHOOL.semesterStart || '2026-08-31', season: SCHOOL.template || DEFAULT_TEMPLATE, theme: 'default',
   remindOn: true, lead: 10, autoSync: true, lastSync: 0, lastErr: '', weatherOn: false, weatherCity: null,
   soundOn: true, vibrateOn: true, autoUpdateCheck: true,
   courses: [], exams: [], grades: [], countdowns: [], semesters: [], activeSemId: ''
@@ -270,7 +313,8 @@ const WMO = { 0: ['晴', '☀️'], 1: ['多云', '🌤️'], 2: ['阴', '⛅'],
   66: ['冻雨', '🌧️'], 67: ['冻雨', '🌧️'], 71: ['小雪', '🌨️'], 73: ['中雪', '🌨️'], 75: ['大雪', '🌨️'], 77: ['雪', '🌨️'],
   80: ['阵雨', '🌦️'], 81: ['阵雨', '🌧️'], 82: ['强阵雨', '🌧️'], 85: ['阵雪', '🌨️'], 86: ['阵雪', '🌨️'],
   95: ['雷雨', '⛈️'], 96: ['雷雨', '⛈️'], 99: ['雷雨', '⛈️'] };
-const DEFAULT_WEATHER_CITY = { p: '广西壮族自治区', c: '柳州市', d: '城中区' };
+const DEFAULT_WEATHER_CITY = (SCHOOL.weatherCity && SCHOOL.weatherCity.p && SCHOOL.weatherCity.c && SCHOOL.weatherCity.d)
+  ? SCHOOL.weatherCity : { p: '广西壮族自治区', c: '柳州市', d: '城中区' };
 function shortCity(n) {
   const s = String(n || '');
   if (s === '重庆城区' || s === '重庆郊县') return '重庆';
@@ -289,7 +333,9 @@ function findWeatherCity(p, c, d) {
 }
 function defaultWeatherCity() {
   return findWeatherCity(DEFAULT_WEATHER_CITY.p, DEFAULT_WEATHER_CITY.c, DEFAULT_WEATHER_CITY.d)
-    || { p: '广西壮族自治区', c: '柳州市', d: '城中区', lat: 24.367, lng: 109.4274 };
+    || (DEFAULT_WEATHER_CITY.p === '广西壮族自治区' && DEFAULT_WEATHER_CITY.c === '柳州市'
+      ? { p: '广西壮族自治区', c: '柳州市', d: '城中区', lat: 24.367, lng: 109.4274 }
+      : { p: DEFAULT_WEATHER_CITY.p, c: DEFAULT_WEATHER_CITY.c, d: DEFAULT_WEATHER_CITY.d, lat: 24.367, lng: 109.4274 });
 }
 function resolveWeatherCity(w) {
   if (w && w.p && w.c && w.d) {
@@ -686,14 +732,20 @@ function renderWeek() {
     hint.hidden = !noCourses;
     if (noCourses) hint.innerHTML = '还没有课表 · 点空白格手动添加，或 <button type="button" class="link-btn" id="weekCxImport">从学习通导入课表</button>';
   }
-  // 当前时间线（只画在中间那页上）：仅当前学期且停在本周时显示；状态与今日页共用 dayState
+  // 当前时间线（只画在中间那页上）：仅当前学期、停在本周且处于首节开始到末节结束之间时显示；首节前/末节后隐藏
   const line = $('#nowline');
   if (line) {
     if (isCur && weekOffset === 0) {
-      const ds = dayState(coursesOn(now), now, P);
-      line.dataset.phase = ds.phase;
-      line.hidden = false;
-      line.style.top = nowlineY(nowMinutes(now), P, rowH).toFixed(2) + 'px';
+      const y = nowlineY(nowMinutes(now), P, rowH);
+      if (y === null) {
+        line.dataset.phase = 'off';
+        line.hidden = true;
+      } else {
+        const ds = dayState(coursesOn(now), now, P);
+        line.dataset.phase = ds.phase;
+        line.hidden = false;
+        line.style.top = y.toFixed(2) + 'px';
+      }
     } else {
       line.hidden = true;
     }
@@ -789,7 +841,10 @@ function initWeekSwipe() {
 /* ---------- 作息模板面板（设置页折叠 + 课表页右上角快捷切换） ---------- */
 let tplOpen = false;
 function templateOptsHTML(cur) {
-  return PERIOD_TEMPLATES.map(t =>
+  const list = (IS_SINGLE && SCHOOL.template)
+    ? PERIOD_TEMPLATES.filter(t => t.id === SCHOOL.template)
+    : PERIOD_TEMPLATES;
+  return list.map(t =>
     '<button type="button" class="tpl-opt' + (t.id === cur.id ? ' on' : '') + '" data-tpl="' + t.id + '">' +
       '<div class="tpl-opt-top"><b>' + t.label + '</b><i>' + esc(t.tag) + '</i></div>' +
       '<div class="tpl-opt-sub">' + t.short + ' · ' + t.span + '</div>' +
@@ -935,7 +990,31 @@ function hostOfUrl(u) {
 function renderMe() {
   // 1) 学校档案列表
   const box = $('#schoolBox');
-  if (!PROFILES.length) {
+  const addSchoolBtn = $('#addSchoolBtn');
+  if (addSchoolBtn) addSchoolBtn.hidden = IS_SINGLE;
+  if (IS_SINGLE) {
+    const p = ACTIVE || PROFILES[0];
+    if (!p) {
+      box.innerHTML = '<div class="empty" style="padding:18px 6px">正在初始化学校档案…</div>';
+    } else {
+      let sub;
+      if (isZfWebAuthProfile(p)) {
+        sub = (p.user ? esc(p.user) + ' · ' : '') + '新版统一认证 · 网页登录同步' + (p.base ? ' · ' + esc(p.base.replace(/^https?:\/\//, '')) : '');
+      } else if (p.vendor === 'zf') {
+        sub = (p.user ? esc(p.user) + (p.ssoUrl ? ' · 已绑定统一身份认证' : ' · 已绑定教务账号') : '正方新版 · 未绑定账号') + (p.base ? ' · ' + esc(p.base.replace(/^https?:\/\//, '')) : '');
+      } else if (isWebVendor(p.vendor)) {
+        sub = '网页登录导入（不保存密码）' + (p.user ? ' · ' + esc(p.user) : '') + (p.base ? ' · ' + esc(p.base.replace(/^https?:\/\//, '')) : '');
+      } else {
+        sub = '手动档案 · 本地排课（不联网）';
+      }
+      const showEdit = p.vendor === 'zf' && !isZfWebAuthProfile(p);
+      box.innerHTML = '<div class="pf-row on" data-id="' + esc(p.id) + '">' +
+        '<div class="pf-main"><div class="pf-name"><span class="pf-t">' + esc(p.school) + '</span></div>' +
+        '<div class="pf-sub">' + sub + '</div></div>' +
+        (showEdit ? '<button class="mini" data-act="edit">' + (p.hasPass ? '账号' : '绑定') + '</button>' : '') +
+        '</div>';
+    }
+  } else if (!PROFILES.length) {
     box.innerHTML = '<div class="empty" style="padding:18px 6px">还没添加学校<br>点右上角「＋ 添加学校」，填教务网址自动识别<br>识别不了也能保存为手动档案，手排课表一样用</div>';
   } else {
     box.innerHTML = PROFILES.map(p => {
@@ -1001,7 +1080,7 @@ function renderMe() {
     el.textContent = txt || '';
     el.style.display = txt ? '' : 'none';
   };
-  const themeNames = { default: '默认', dark: '深色', glass: '玻璃', ios: 'iOS', mamba: '曼巴', eva: '初号机' };
+  const themeNames = { default: '默认', dark: '深色', glass: '玻璃', ios: 'iOS', mamba: '曼巴', eva: '初号机', nailong: '奶龙' };
   const syncShort = S.lastSync ? fmtSyncBadge(S.lastSync) : '';
   let schoolSum, schoolBadge = '';
   if (ACTIVE) {
@@ -1033,6 +1112,7 @@ function renderMe() {
   const ver = appVer();
   setTxt('#sumAbout', '版本 ' + ver + ' · 检查更新');
   setTxt('#ver', ver);
+  setTxt('#abAppName', APP_NAME);
   setTxt('#abVer', ver);
   setTxt('#abVer2', 'v' + ver);
   const dataStats = $('#dataStats');
@@ -1048,7 +1128,7 @@ function renderMe() {
   const ups = $('#updStatus');
   if (ups && (!ups.textContent.trim() || ups.textContent.indexOf('当前版本') === 0)) ups.textContent = '当前版本 v' + ver;
   const pv = $('#privacyBody');
-  if (pv) pv.innerHTML = PRIVACY_TEXT;
+  if (pv) pv.innerHTML = privacyHTML();
   const wb = $('#whitelistBody');
   if (wb) wb.innerHTML = whitelistContentHtml();
 
@@ -1199,7 +1279,7 @@ function renderTopbar() {
       $('#tbSub').textContent = (sm ? sm.name + ' · ' : '') + range + ' · ' + summary;
     }
   } else {
-    $('#tbTitle').textContent = '教务课表';
+    $('#tbTitle').textContent = APP_NAME;
     const cxImported = S.courses.some(c => c.source === 'chaoxing');
     $('#tbSub').textContent = (ACTIVE ? ACTIVE.school : (cxImported ? '学习通导入' : '未添加学校')) + ' · 第三方工具';
   }
@@ -1754,7 +1834,55 @@ function openCdSheet() {
 /* ---------- 添加/编辑学校（探测 + 适配） ---------- */
 let probeState = null; // 本次弹窗内最近一次探测结果
 
+function openSingleSchoolSheet() {
+  const p = ACTIVE || PROFILES[0];
+  if (!p) { toast('学校档案未初始化'); return; }
+  const zfWeb = isZfWebAuthProfile(p);
+  const useAccount = p.vendor === 'zf' && !zfWeb;
+  if (!useAccount) {
+    const mask = openSheet(
+      '<h3>' + esc(p.school) + '</h3>' +
+      '<div class="muted" style="line-height:1.8">' +
+      (zfWeb
+        ? '本校使用新版统一身份认证：到「学校与教务」点「立即同步教务」，在 App 内官方网页登录即可；登录状态过期时重新登录一次，App 不保存账号密码。'
+        : '本校使用 App 内网页登录导入：到「学校与教务」点「网页登录并读取课表」，在官方网页登录并打开课表查询页后读取；App 不保存账号密码。') +
+      '</div><div class="btns"><button class="ok" id="sCancel">关闭</button></div>');
+    mask.querySelector('#sCancel').onclick = closeSheet;
+    return;
+  }
+  const mask = openSheet(
+    '<h3>' + esc(p.school) + '</h3>' +
+    '<div class="f-row"><label>学校</label><input value="' + esc(p.school) + '" readonly></div>' +
+    '<div class="f-row"><label>教务系统</label><input value="' + esc(p.base || SCHOOL.base || '') + '" readonly></div>' +
+    '<div class="f-row" style="margin-top:12px"><label>学号</label><input id="sUser" value="' + esc(p.user || '') + '" placeholder="教务系统学号"></div>' +
+    '<div class="f-row"><label>教务密码</label><input type="password" id="sPass" placeholder="' + (p.hasPass ? '已保存，留空则不修改' : '教务系统密码') + '"></div>' +
+    '<div class="muted" style="line-height:1.7">密码经 AES/GCM 加密后仅存本机（密钥在系统密钥库），直连学校教务，不经过任何私人服务器。开发者接触不到。</div>' +
+    '<div class="btns"><button class="cancel" id="sCancel">取消</button><button class="ok" id="sSave">保存</button></div>');
+  mask.querySelector('#sCancel').onclick = closeSheet;
+  mask.querySelector('#sSave').onclick = () => {
+    const user = mask.querySelector('#sUser').value.trim();
+    const pass = mask.querySelector('#sPass').value;
+    const payload = {
+      id: p.id, school: p.school || SCHOOL.school,
+      base: SCHOOL.base || p.base || '', apiRoot: SCHOOL.apiRoot || p.apiRoot || '',
+      vendor: 'zf', ssoUrl: SCHOOL.ssoUrl || p.ssoUrl || '',
+      user: user || p.user || '', pass: pass
+    };
+    try { KB.saveProfile(JSON.stringify(payload)); } catch (e) { toast('保存失败：' + e); return; }
+    refreshProfiles();
+    S = load(); weekOffset = 0; gradeTerm = '';
+    closeSheet(); renderAll(); renderWeather(); pushReminders();
+    if (ACTIVE && ACTIVE.vendor === 'zf' && ACTIVE.hasPass) {
+      toast('已保存，正在同步…');
+      doSync(true);
+    } else {
+      toast('已保存');
+    }
+  };
+}
+
 function openSchoolSheet(editId) {
+  if (IS_SINGLE) { openSingleSchoolSheet(); return; }
   const p = editId ? PROFILES.find(x => x.id === editId) : null;
   probeState = null;
   const isZf = !!(p && p.vendor === 'zf');
@@ -1964,10 +2092,28 @@ const PRIVACY_TEXT =
   '注意：教务网站若为 HTTP 明文传输，公共网络下存在被窃听可能，建议在校园网或移动流量下同步。<br><br>' +
   '本应用为个人开发的第三方工具，非学校官方出品，数据以教务系统为准。';
 
+function privacyHTML() {
+  if (!IS_SINGLE) return PRIVACY_TEXT;
+  const isWeb = isWebVendor(SCHOOL.vendor);
+  const isWebAuth = SCHOOL.vendor === 'zf' && !!SCHOOL.ssoUrl;
+  const mode = isWeb
+    ? '本应用采用 App 内网页登录导入：在 App 内打开学校官方网页，由你本人登录并打开课表页后读取本页课表；App 不保存你的账号密码，不抓取登录请求。'
+    : (isWebAuth
+      ? '本应用通过 App 内学校官方统一身份认证网页登录，由你本人完成登录（密码 / 短信 / 扫码均可），App 不保存账号密码，只在本机复用登录后的教务会话读取课表、成绩、考试。'
+      : '教务账号密码经 AES/GCM 加密后仅存本机（密钥在 AndroidKeyStore），App 直接连接学校教务系统读取课表、成绩、考试，开发者接触不到你的账号密码。');
+  const wl = SCHOOL.whitelistText || (SCHOOL.base || '');
+  const tagNote = UPDATE_TAG_PREFIX ? '本应用专属前缀「' + esc(UPDATE_TAG_PREFIX) + '」的 Release' : 'Release';
+  return '本应用是「' + esc(SCHOOL.school) + '」单校版，个人开发，非学校官方出品。本应用无后台服务器。' + mode +
+    '课表数据直连学校教务系统获取，开发者无法接触你的任何数据。<br><br>' +
+    '对外连接白名单：' + esc(wl) + '；仅在你主动使用「从学习通导入课表」时，连接超星官方域名——登录时打开官方登录页 passport2.chaoxing.com（及其静态资源域名），登录后由本机带着会话 Cookie 请求 kb.chaoxing.com 读取你的课表；也可以不登录、只粘贴课表分享链接解析公开数据。学习通登录状态仅保存在本机 WebView 中，不上传账号密码、Cookie 或本地课表；仅在天气开关开启时，额外连接公共天气接口 api.open-meteo.com；检查更新时连接 GitHub 公共接口 api.github.com 读取公开仓库 ' + esc(UPDATE_REPO) + ' 中' + tagNote + '的版本号与更新说明；下载更新时从 GitHub Release 下载 APK 到本机并校验包名、签名，不携带任何本地数据（自动检查可在「关于」里关闭）。<br><br>' +
+    '注意：教务网站若为 HTTP 明文传输，公共网络下存在被窃听可能，建议在校园网或移动流量下同步。<br><br>' +
+    '本应用为个人开发的第三方工具，非学校官方出品，数据以教务系统为准。';
+}
+
 function openPrivacySheet(first) {
   const mask = openSheet(
     '<h3>隐私声明</h3>' +
-    '<div class="privacy-text">' + PRIVACY_TEXT + '</div>' +
+    '<div class="privacy-text">' + privacyHTML() + '</div>' +
     '<div class="btns"><button class="cancel" id="pvWl">连接白名单</button><button class="ok" id="pvOk">' + (first ? '我已了解' : '关闭') + '</button></div>');
   mask.querySelector('#pvWl').onclick = () => openWhitelistSheet();
   mask.querySelector('#pvOk').onclick = () => {
@@ -2007,7 +2153,7 @@ function whitelistContentHtml() {
   items.push('<div class="wl-item"><b>天气接口 api.open-meteo.com（默认关闭）</b>' +
     '<div class="muted">仅在「设置 → 外观与今日页」里手动开启后才请求；关闭时 App 不发生任何天气请求。</div></div>');
   items.push('<div class="wl-item"><b>GitHub 更新检查与下载（默认开启）</b>' +
-    '<div class="muted">打开 App 或点「检查更新」时读取公开仓库 lixiaaaaa123/jiaowu-kebiao 的最新 Release 版本号与更新说明；点「去下载」时从 GitHub Release 下载 APK 到本机并校验签名，再交给系统安装器安装；不上传任何本地数据，自动检查可在「设置 → 关于」里关闭。</div></div>');
+    '<div class="muted">打开 App 或点「检查更新」时读取公开仓库 ' + esc(UPDATE_REPO) + ' 中' + (UPDATE_TAG_PREFIX ? '前缀为 ' + esc(UPDATE_TAG_PREFIX) + ' 的专属 Release' : '最新 Release') + '版本号与更新说明；点「去下载」时从 GitHub Release 下载 APK 到本机并校验签名，再交给系统安装器安装；不上传任何本地数据，自动检查可在「设置 → 关于」里关闭。</div></div>');
   const log = (window.KB && KB.requestLog) ? KB.requestLog() : '';
   return '<div>' + items.join('') + '</div>' +
     '<div class="wl-title">最近一次同步实际请求的地址</div>' +
@@ -2023,8 +2169,9 @@ function openWhitelistSheet() {
 }
 
 /* ---------- 关于 / 检查更新 ---------- */
-const UPDATE_REPO = 'lixiaaaaa123/jiaowu-kebiao';
-const UPDATE_PAGE = 'https://github.com/' + UPDATE_REPO + '/releases/latest';
+const UPDATE_REPO = SCHOOL.updateRepo || 'lixiaaaaa123/jiaowu-kebiao';
+const UPDATE_TAG_PREFIX = SCHOOL.updateTagPrefix || '';
+const UPDATE_PAGE = 'https://github.com/' + UPDATE_REPO + '/releases' + (UPDATE_TAG_PREFIX ? '' : '/latest');
 const APP_AUTHOR = 'Lux_';
 const APP_QQ = '2899381628';
 function appVer() {
@@ -2073,7 +2220,7 @@ function openAboutSheet() {
   const mask = openSheet(
     '<h3>关于</h3>' +
     '<div class="ab-head"><img src="avatar.jpg" alt="Lux_"><div><b>' + esc(APP_AUTHOR) + '</b>' +
-      '<small>教务课表 v' + esc(ver) + ' · 个人开发 · 非学校官方</small></div></div>' +
+      '<small>' + esc(APP_NAME) + ' v' + esc(ver) + ' · 个人开发 · 非学校官方</small></div></div>' +
     '<div class="ab-info">' +
       '<div class="set-row"><span>作者</span><span>' + esc(APP_AUTHOR) + '</span></div>' +
       '<div class="set-row"><span>版本号</span><span>v' + esc(ver) + '</span></div>' +
@@ -2109,7 +2256,7 @@ function checkUpdate(manual) {
     if (b) b.disabled = true;
   }
   try {
-    KB.checkUpdate(UPDATE_REPO);
+    KB.checkUpdate(UPDATE_REPO, UPDATE_TAG_PREFIX);
   } catch (e) {
     updBusy = false;
     if (manual) { setUpdStatus('检查更新失败：' + e, 'bad'); toast('检查更新失败'); }
@@ -2254,6 +2401,7 @@ function autoCheckUpdate() {
 
 /* ---------- 学校档案操作 ---------- */
 function switchSchool(id) {
+  if (IS_SINGLE) return;
   if (ACTIVE && ACTIVE.id === id) return;
   save();
   try {
@@ -2714,7 +2862,8 @@ const STATUS_BAR_STYLE = {
   glass: ['#3b5a8f', false],
   ios: ['#f9f9fb', true],
   mamba: ['#41206b', false],
-  eva: ['#10131a', false]
+  eva: ['#10131a', false],
+  nailong: ['#FFD84D', true]
 };
 function syncStatusBar() {
   try {
@@ -2893,6 +3042,7 @@ function bindEvents() {
       if (keep) localStorage.setItem('gxxd_privacy_ack_v2', keep);
       localStorage.setItem('gxxd_v2_migrated', '1');
       if (window.KB && KB.clearAll) KB.clearAll();
+      ensureSingleProfile();
       refreshProfiles();
       S = load(); weekOffset = 0; gradeTerm = '';
       closeSheet(); renderAll(); renderWeather(); pushReminders(); toast('已清空');
@@ -2923,6 +3073,8 @@ if (!window.KB) {
 }
 
 /* ---------- 启动 ---------- */
+document.title = APP_NAME;
+ensureSingleProfile();
 refreshProfiles();
 (function migrateV1() {
   if (localStorage.getItem('gxxd_v2_migrated')) return;
@@ -2937,6 +3089,8 @@ bindEvents();
 renderAll();
 renderWeather();
 pushReminders();
+const setFoot = document.querySelector('.set-foot');
+if (setFoot) setFoot.innerHTML = esc(APP_NAME) + ' v<span id="ver">' + esc(appVer()) + '</span> · 所有数据只保存在这台设备上';
 $('#ver').textContent = appVer();
 showTab('today');
 setInterval(() => { renderToday(); if ($('#page-week').classList.contains('on')) renderWeek(); }, 30000);

@@ -9,11 +9,11 @@ def keystoreProps = new Properties()
 if (keystorePropsFile.exists()) {
     keystorePropsFile.withInputStream { keystoreProps.load(it) }
 }
-def storePath = keystoreProps.getProperty('storeFile') ?: System.getenv('KB_KEYSTORE')
-def storePassword = keystoreProps.getProperty('storePassword') ?: System.getenv('KB_STORE_PASSWORD')
-def keyAlias = keystoreProps.getProperty('keyAlias') ?: System.getenv('KB_KEY_ALIAS')
-def keyPassword = keystoreProps.getProperty('keyPassword') ?: System.getenv('KB_KEY_PASSWORD')
-def hasReleaseSigning = storePath && storePassword && keyAlias && keyPassword
+def ksPath = keystoreProps.getProperty('storeFile') ?: System.getenv('KB_KEYSTORE')
+def ksStorePass = keystoreProps.getProperty('storePassword') ?: System.getenv('KB_STORE_PASSWORD')
+def ksAlias = keystoreProps.getProperty('keyAlias') ?: System.getenv('KB_KEY_ALIAS')
+def ksKeyPass = keystoreProps.getProperty('keyPassword') ?: System.getenv('KB_KEY_PASSWORD')
+def hasReleaseSigning = ksPath && ksStorePass && ksAlias && ksKeyPass
 
 android {
     namespace 'com.gxxd.kebiao'
@@ -31,10 +31,10 @@ android {
     signingConfigs {
         release {
             if (hasReleaseSigning) {
-                storeFile file(storePath)
-                storePassword storePassword
-                keyAlias keyAlias
-                keyPassword keyPassword
+                storeFile file(ksPath)
+                storePassword ksStorePass
+                keyAlias ksAlias
+                keyPassword ksKeyPass
             }
         }
     }

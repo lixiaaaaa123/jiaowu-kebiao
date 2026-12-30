@@ -352,10 +352,10 @@ public class Bridge {
         return BuildConfig.VERSION_NAME;
     }
 
-    /** 检查 GitHub Releases 最新版本；结果回调 window.KB_onUpdate(json)。 */
+    /** 检查 GitHub Releases 最新版本；tagPrefix 非空时只匹配本校分支的 Release 标签；结果回调 window.KB_onUpdate(json)。 */
     @JavascriptInterface
-    public void checkUpdate(String repo) {
-        io.execute(() -> call("KB_onUpdate", UpdateClient.check(repo)));
+    public void checkUpdate(String repo, String tagPrefix) {
+        io.execute(() -> call("KB_onUpdate", UpdateClient.check(repo, tagPrefix)));
     }
 
     /** 应用内下载更新 APK；进度回调 window.KB_onUpdateDownload(json)。 */

@@ -206,20 +206,18 @@
     return { phase: 'none', course: null, minutesToEnd: 0, minutesToStart: 0, progress: 0, allEnded: false };
   }
 
-  /** 当前时间线纵向位置（与今日页共用 periodAt 与同一份作息模板） */
+  /** 当前时间线纵向位置（与今日页共用 periodAt 与同一份作息模板）；首节前/末节后返回 null（隐藏红线） */
   function nowlineY(mins, rows, rowH) {
     const n = rows ? rows.length : 0;
-    if (!n) return 0;
+    if (!n) return null;
     const lh = (rowH < 46 ? 10 : 10.5) * 1.5;
     const rowTop = i => WEEK_HEAD_H + WEEK_GAP + i * (rowH + WEEK_GAP);
     const startY = i => rowTop(i) + rowH / 2 - lh / 2;
     const endY = i => rowTop(i) + rowH / 2 + lh / 2;
     const st = periodAt(mins, rows);
-    if (st.phase === 'before') return startY(0);
     if (st.phase === 'class') return startY(st.index) + st.frac * lh;
     if (st.phase === 'break') return endY(st.index) + st.frac * (startY(st.index + 1) - endY(st.index));
-    if (st.phase === 'after') return endY(n - 1);
-    return 0;
+    return null;
   }
 
   return {

@@ -65,7 +65,7 @@
 
         <provider
             android:name=".ApkProvider"
-            android:authorities="com.gxxd.kebiao.apkprovider"
+            android:authorities="${applicationId}.apkprovider"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

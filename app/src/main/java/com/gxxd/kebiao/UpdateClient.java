@@ -18,14 +18,17 @@ public final class UpdateClient {
 
     private UpdateClient() {}
 
-    public static String check(String repo) {
+    public static String check(String repo, String tagPrefix) {
         HttpURLConnection cn = null;
         try {
             String r = repo == null ? "" : repo.trim();
             if (!r.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) {
                 return err("仓库名格式不正确");
             }
-            URL u = new URL("https://api.github.com/repos/" + r + "/releases/latest");
+            String prefix = tagPrefix == null ? "" : tagPrefix.trim();
+            URL u = prefix.isEmpty()
+                    ? new URL("https://api.github.com/repos/" + r + "/releases/latest")
+                    : new URL("https://api.github.com/repos/" + r + "/releases?per_page=100");
             cn = (HttpURLConnection) u.openConnection();
             cn.setConnectTimeout(8000);
             cn.setReadTimeout(8000);
@@ -46,7 +49,19 @@ public final class UpdateClient {
             while ((line = br.readLine()) != null) sb.append(line).append('\n');
             br.close();
 
-            JSONObject o = new JSONObject(sb.toString());
+            JSONObject o = null;
+            if (prefix.isEmpty()) {
+                o = new JSONObject(sb.toString());
+            } else {
+                JSONArray list = new JSONArray(sb.toString());
+                for (int i = 0; i < list.length(); i++) {
+                    JSONObject rel = list.optJSONObject(i);
+                    if (rel == null || rel.optBoolean("draft", false)) continue;
+                    String tag = rel.optString("tag_name", "");
+                    if (tag.startsWith(prefix)) { o = rel; break; }
+                }
+                if (o == null) return err("还没有发布版本");
+            }
             String tag = o.optString("tag_name", "");
             String name = o.optString("name", "");
             String notes = o.optString("body", "");
