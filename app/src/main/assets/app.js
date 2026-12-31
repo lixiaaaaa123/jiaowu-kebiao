@@ -2317,7 +2317,10 @@ function fmtSize(n) {
   return n + ' B';
 }
 function openUpdateInBrowser() {
-  const url = (updInfo && (updInfo.apkUrl || updInfo.page)) || UPDATE_PAGE;
+  let url = (updInfo && (updInfo.apkUrl || updInfo.page)) || UPDATE_PAGE;
+  if (updInfo && updInfo.apkUrl && String(updInfo.apkUrl).indexOf('https://github.com/') === 0) {
+    url = 'https://gh-proxy.com/' + updInfo.apkUrl;
+  }
   try {
     if (window.KB && KB.openExternal) KB.openExternal(url);
     else if (window.open) window.open(url, '_blank');
