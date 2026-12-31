@@ -13,6 +13,9 @@
 
 </div>
 
+> **柳职大课表 v1.0.8 下载（柳州职业技术大学专属版，包名 `com.lux.kebiao.lzzy`）**：[直接下载 APK](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/download/lzzy-v1.0.8/lzzy-kebiao-v1.0.8.apk) ｜ [版本页](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/tag/lzzy-v1.0.8)
+
+
 ---
 
 ## 这是什么
@@ -42,8 +45,8 @@
 
 ## 下载
 
-- 最新版 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/latest>
-- 当前版本：**v1.0.8**（见 [Releases](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases)）
+- 本校本版本 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/download/lzzy-v1.0.8/lzzy-kebiao-v1.0.8.apk>
+- 当前版本：**v1.0.8**（见 [lzzy-v1.0.8](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/tag/lzzy-v1.0.8)）
 - 开发日志：[CHANGELOG.md](CHANGELOG.md)（正式版 v1.0.8 – v1.0.0 + 开发阶段记录）
 
 ## 技术栈
@@ -114,12 +117,12 @@ node tests/core.test.js
 
 ## 检查更新说明
 
-- 请求地址：`https://api.github.com/repos/lixiaaaaa123/jiaowu-kebiao/releases/latest`
+- 请求地址：`https://api.github.com/repos/lixiaaaaa123/jiaowu-kebiao/releases?per_page=100`，按标签前缀 `lzzy-` 筛选本校更新
 - 读取字段：`tag_name`（版本号）、`body`（更新说明）、`html_url`（发布页）
 - 版本比较：按 `主版本.次版本.修订号` 逐段比较，仅当远端版本大于当前 `BuildConfig.VERSION_NAME` 时提示更新。
 - 自动检查：默认开启；每次启动 App 在隐私声明确认后静默检查一次；可在「关于与反馈」关闭；网络失败静默忽略，不弹窗不打扰。
 - 手动检查：在「关于与反馈 → 检查更新」触发，结果会明确提示「已是最新版本」或「发现新版本」。
-- 应用内下载：仅允许下载仓库 Release 的 `.apk` 链接，支持重定向；下载到应用私有目录，显示进度并可取消；完成后校验 APK 包名必须为 `com.gxxd.kebiao` 且签名证书与当前安装应用一致，校验通过才调起系统安装器；首次安装需在系统设置允许「安装未知应用」，返回后自动继续安装。
+- 应用内下载：仅允许下载仓库 Release 的 `.apk` 链接，支持重定向；下载到应用私有目录，显示进度并可取消；完成后校验 APK 包名必须为 `com.lux.kebiao.lzzy` 且签名证书与当前安装应用一致，校验通过才调起系统安装器；首次安装需在系统设置允许「安装未知应用」，返回后自动继续安装。
 
 ## 反馈
 
