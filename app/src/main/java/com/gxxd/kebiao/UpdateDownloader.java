@@ -97,58 +97,102 @@ public final class UpdateDownloader {
             FileOutputStream out = null;
             long done = 0, total = -1;
             try {
-                URL cur = new URL(u);
-                int code = 0;
-                for (int hop = 0; hop < 6; hop++) {
-                    cn = (HttpURLConnection) cur.openConnection();
-                    activeConn = cn;
-                    cn.setConnectTimeout(12000);
-                    cn.setReadTimeout(20000);
-                    cn.setInstanceFollowRedirects(false);
-                    cn.setRequestMethod("GET");
-                    cn.setRequestProperty("User-Agent", "GxxdKebiao-Android");
-                    cn.setRequestProperty("Accept", "application/octet-stream");
-                    code = cn.getResponseCode();
-                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                        String loc = cn.getHeaderField("Location");
-                        cn.disconnect();
-                        activeConn = null;
-                        if (loc == null || loc.trim().isEmpty()) throw new Exception("下载重定向失败");
-                        cur = new URL(cur, loc.trim());
-                        continue;
-                    }
-                    break;
-                }
-                if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
-                total = cn.getContentLengthLong();
-                in = new BufferedInputStream(cn.getInputStream(), 16384);
-                out = new FileOutputStream(partFile(app));
-                byte[] buf = new byte[16384];
-                long lastPost = 0;
-                int n;
-                while ((n = in.read(buf)) != -1) {
+                String[] candidates = new String[]{
+                        u,
+                        "https://gh-proxy.com/" + u,
+                        "https://ghproxy.net/" + u
+                };
+                Exception lastErr = null;
+                boolean ok = false;
+                for (int ci = 0; ci < candidates.length; ci++) {
                     if (cancelled || activeGen != gen) throw new CancelException();
-                    out.write(buf, 0, n);
-                    done += n;
-                    long now = SystemClock.elapsedRealtime();
-                    if (now - lastPost >= 80 || (total > 0 && done >= total)) {
-                        lastPost = now;
-                        int pct = total > 0 ? (int) Math.min(100, done * 100 / total) : -1;
-                        emit(l, event("progress", pct, done, total, "", ""));
+                    if (ci > 0) {
+                        safeDelete(partFile(app));
+                        done = 0;
+                        total = -1;
+                        emit(l, event("start", 0, 0, 0, "直连失败，正在切换备用线路 " + ci + "/" + (candidates.length - 1) + "…", ""));
+                    }
+                    try {
+                        URL cur = new URL(candidates[ci]);
+                        int code = 0;
+                        for (int hop = 0; hop < 6; hop++) {
+                            cn = (HttpURLConnection) cur.openConnection();
+                            activeConn = cn;
+                            cn.setConnectTimeout(ci == 0 ? 10000 : 15000);
+                            cn.setReadTimeout(ci == 0 ? 20000 : 30000);
+                            cn.setInstanceFollowRedirects(false);
+                            cn.setRequestMethod("GET");
+                            cn.setRequestProperty("User-Agent", "GxxdKebiao-Android");
+                            cn.setRequestProperty("Accept", "application/octet-stream");
+                            code = cn.getResponseCode();
+                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                                String loc = cn.getHeaderField("Location");
+                                cn.disconnect();
+                                activeConn = null;
+                                if (loc == null || loc.trim().isEmpty()) throw new Exception("下载重定向失败");
+                                cur = new URL(cur, loc.trim());
+                                continue;
+                            }
+                            break;
+                        }
+                        if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
+                        total = cn.getContentLengthLong();
+                        in = new BufferedInputStream(cn.getInputStream(), 16384);
+                        out = new FileOutputStream(partFile(app));
+                        byte[] buf = new byte[16384];
+                        long lastPost = 0;
+                        done = 0;
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            if (cancelled || activeGen != gen) throw new CancelException();
+                            out.write(buf, 0, n);
+                            done += n;
+                            long now = SystemClock.elapsedRealtime();
+                            if (now - lastPost >= 80 || (total > 0 && done >= total)) {
+                                lastPost = now;
+                                int pct = total > 0 ? (int) Math.min(100, done * 100 / total) : -1;
+                                emit(l, event("progress", pct, done, total, "", ""));
+                            }
+                        }
+                        out.flush();
+                        out.close();
+                        out = null;
+                        in.close();
+                        in = null;
+                        if (cn != null) {
+                            cn.disconnect();
+                            cn = null;
+                        }
+                        activeConn = null;
+                        if (cancelled || activeGen != gen) throw new CancelException();
+                        if (total > 0 && done != total) throw new Exception("下载不完整");
+                        if (done < 1024) throw new Exception("更新包为空");
+                        emit(l, event("verify", 100, done, total, "正在校验安装包…", ""));
+                        String bad = verify(app, partFile(app));
+                        if (bad != null) throw new Exception(bad);
+                        ok = true;
+                        break;
+                    } catch (CancelException ce) {
+                        throw ce;
+                    } catch (Exception ex) {
+                        lastErr = ex;
+                        try { if (out != null) out.close(); } catch (Exception ignored) {}
+                        try { if (in != null) in.close(); } catch (Exception ignored) {}
+                        out = null;
+                        in = null;
+                        if (cn != null) {
+                            try { cn.disconnect(); } catch (Exception ignored) {}
+                            cn = null;
+                        }
+                        activeConn = null;
+                        safeDelete(partFile(app));
+                        if (ci == candidates.length - 1) break;
                     }
                 }
-                out.flush();
-                out.close();
-                out = null;
-                in.close();
-                in = null;
-                if (cancelled || activeGen != gen) throw new CancelException();
-                if (total > 0 && done != total) throw new Exception("下载不完整");
-                if (done < 1024) throw new Exception("更新包为空");
-
-                emit(l, event("verify", 100, done, total, "正在校验安装包…", ""));
-                String bad = verify(app, partFile(app));
-                if (bad != null) throw new Exception(bad);
+                if (!ok) {
+                    if (lastErr != null) throw lastErr;
+                    throw new Exception("下载失败");
+                }
                 if (cancelled || activeGen != gen) throw new CancelException();
                 if (!partFile(app).renameTo(apkFile(app))) throw new Exception("保存安装包失败");
 
@@ -170,6 +214,10 @@ public final class UpdateDownloader {
                 } else {
                     String m = e.getMessage();
                     if (m == null || m.trim().isEmpty()) m = e.getClass().getSimpleName();
+                    String low = m.toLowerCase();
+                    if (e instanceof java.net.SocketTimeoutException || low.contains("timeout") || low.contains("timed out")) {
+                        m = "下载超时，请切换网络后重试，或点“浏览器打开”";
+                    }
                     emit(l, event("error", -1, done, total, "", "下载失败：" + m));
                 }
             } finally {
