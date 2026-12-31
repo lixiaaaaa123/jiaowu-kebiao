@@ -347,6 +347,28 @@ public class Bridge {
         Notifier.show(ctx, "上课提醒测试", "通知通道正常，上课前会这样提醒你");
     }
 
+    // ---------- 上课倒计时通知 ----------
+
+    @JavascriptInterface
+    public void setClassCountdown(String json) {
+        ClassCountdownNotifier.setPlan(ctx, json);
+    }
+
+    @JavascriptInterface
+    public void setClassCountdownEnabled(boolean on) {
+        ClassCountdownNotifier.setEnabled(ctx, on);
+    }
+
+    @JavascriptInterface
+    public boolean getClassCountdownEnabled() {
+        return ClassCountdownNotifier.isEnabled(ctx);
+    }
+
+    @JavascriptInterface
+    public void testClassCountdown() {
+        ClassCountdownNotifier.showTest(ctx);
+    }
+
     @JavascriptInterface
     public String appVersion() {
         return BuildConfig.VERSION_NAME;
