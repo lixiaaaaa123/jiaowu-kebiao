@@ -2316,16 +2316,24 @@ function fmtSize(n) {
   if (n >= 1024) return Math.round(n / 1024) + ' KB';
   return n + ' B';
 }
+function openUpdateInBrowser() {
+  const url = (updInfo && (updInfo.apkUrl || updInfo.page)) || UPDATE_PAGE;
+  try {
+    if (window.KB && KB.openExternal) KB.openExternal(url);
+    else if (window.open) window.open(url, '_blank');
+  } catch (e) { toast('打开浏览器失败'); }
+}
 function setUpdButtons(kind) {
   const box = $('#updBtns');
   if (!box) return;
   if (kind === 'downloading') box.innerHTML = '<button class="cancel" id="updCancel">取消下载</button>';
   else if (kind === 'ready') box.innerHTML = '<button class="cancel" id="updLater">稍后</button><button class="ok" id="updInstall">安装</button>';
-  else if (kind === 'retry') box.innerHTML = '<button class="cancel" id="updLater">稍后</button><button class="ok" id="updRetry">重试</button>';
+  else if (kind === 'retry') box.innerHTML = '<button class="cancel" id="updBrowser">浏览器打开</button><button class="ok" id="updRetry">重试</button>';
   else box.innerHTML = '<button class="cancel" id="updLater">稍后</button><button class="ok" id="updGo">去下载</button>';
   const later = $('#updLater'); if (later) later.onclick = closeSheet;
   const go = $('#updGo'); if (go) go.onclick = startUpdateDownload;
   const retry = $('#updRetry'); if (retry) retry.onclick = startUpdateDownload;
+  const browser = $('#updBrowser'); if (browser) browser.onclick = openUpdateInBrowser;
   const cancel = $('#updCancel'); if (cancel) cancel.onclick = () => {
     const b = $('#updCancel'); if (b) { b.disabled = true; b.textContent = '正在取消…'; }
     try { if (window.KB && KB.cancelUpdateDownload) KB.cancelUpdateDownload(); } catch (e) {}
@@ -2343,7 +2351,7 @@ function setUpdDl(phase, ev) {
   const p = ev ? Number(ev.percent) : 0;
   row.className = 'upd-dl-row';
   if (phase === 'start') {
-    bar.classList.remove('indet'); fill.style.width = '0%'; msg.textContent = '开始下载更新包…'; pct.textContent = '';
+    bar.classList.remove('indet'); fill.style.width = '0%'; msg.textContent = (ev && ev.msg) || '开始下载更新包…'; pct.textContent = '';
   } else if (phase === 'progress') {
     if (p >= 0 && !isNaN(p)) {
       bar.classList.remove('indet'); fill.style.width = Math.max(0, Math.min(100, p)) + '%'; pct.textContent = Math.round(p) + '%';
