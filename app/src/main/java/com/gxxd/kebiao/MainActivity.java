@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private Bridge bridge;
     private boolean pageReady;
+    private boolean pendingOpenToday;
     private int insetTopPx, insetBottomPx;
     private String cxLoginToken;
     private String webLoginMode = "page";
@@ -36,6 +37,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Intent launchIntent = getIntent();
+        pendingOpenToday = launchIntent != null && launchIntent.getBooleanExtra("open_today", false);
         root = new FrameLayout(this);
         web = new WebView(this);
         root.addView(web, new FrameLayout.LayoutParams(
@@ -63,6 +66,7 @@ public class MainActivity extends Activity {
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
@@ -75,6 +79,10 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 pageReady = true;
                 pushInsets();
+                if (pendingOpenToday) {
+                    pendingOpenToday = false;
+                    openTodayPage();
+                }
             }
         });
         web.setWebChromeClient(new WebChromeClient());
@@ -178,6 +186,22 @@ public class MainActivity extends Activity {
         String js = "document.documentElement.style.setProperty('--kb-top','" + (insetTopPx / d) + "px');"
                 + "document.documentElement.style.setProperty('--kb-bottom','" + (insetBottomPx / d) + "px');";
         web.evaluateJavascript(js, null);
+    }
+
+    private void openTodayPage() {
+        if (web != null && pageReady) {
+            web.evaluateJavascript("window.KB_openToday && window.KB_openToday();", null);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("open_today", false)) {
+            if (pageReady && web != null) openTodayPage();
+            else pendingOpenToday = true;
+        }
     }
 
     @Override
