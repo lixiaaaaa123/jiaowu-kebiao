@@ -13,6 +13,9 @@
 
 </div>
 
+> **广现课表 v1.0.8 下载（广西现代职业技术学院专属版，包名 `com.gxxd.kebiao`）**：[直接下载 APK](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/download/gxxd-v1.0.8/gxxd-kebiao-v1.0.8.apk) ｜ [版本页](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/tag/gxxd-v1.0.8)
+
+
 ---
 
 ## 这是什么
@@ -42,8 +45,8 @@
 
 ## 下载
 
-- 最新版 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/latest>
-- 当前版本：**v1.0.8**（见 [Releases](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases)）
+- 本校本版本 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/download/gxxd-v1.0.8/gxxd-kebiao-v1.0.8.apk>
+- 当前版本：**v1.0.8**（见 [gxxd-v1.0.8](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/tag/gxxd-v1.0.8)）
 - 开发日志：[CHANGELOG.md](CHANGELOG.md)（正式版 v1.0.8 – v1.0.0 + 开发阶段记录）
 
 ## 技术栈
@@ -114,7 +117,7 @@ node tests/core.test.js
 
 ## 检查更新说明
 
-- 请求地址：`https://api.github.com/repos/lixiaaaaa123/jiaowu-kebiao/releases/latest`
+- 请求地址：`https://api.github.com/repos/lixiaaaaa123/jiaowu-kebiao/releases?per_page=100`，按标签前缀 `gxxd-` 筛选本校更新
 - 读取字段：`tag_name`（版本号）、`body`（更新说明）、`html_url`（发布页）
 - 版本比较：按 `主版本.次版本.修订号` 逐段比较，仅当远端版本大于当前 `BuildConfig.VERSION_NAME` 时提示更新。
 - 自动检查：默认开启；每次启动 App 在隐私声明确认后静默检查一次；可在「关于与反馈」关闭；网络失败静默忽略，不弹窗不打扰。
