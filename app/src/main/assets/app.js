@@ -2319,7 +2319,7 @@ function fmtSize(n) {
 function openUpdateInBrowser() {
   let url = (updInfo && (updInfo.apkUrl || updInfo.page)) || UPDATE_PAGE;
   if (updInfo && updInfo.apkUrl && String(updInfo.apkUrl).indexOf('https://github.com/') === 0) {
-    url = 'https://gh-proxy.com/' + updInfo.apkUrl;
+    url = 'https://gh-proxy.com/' + updInfo.apkUrl + (String(updInfo.apkUrl).indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
   }
   try {
     if (window.KB && KB.openExternal) KB.openExternal(url);
