@@ -8,12 +8,12 @@ window.SCHOOL_CONFIG = {
   base: 'http://xjw.gxxd.net.cn',
   apiRoot: 'http://xjw.gxxd.net.cn/jwglxt',
   vendor: 'zf',
-  ssoUrl: '',
+  ssoUrl: 'http://xjw.gxxd.net.cn/sso/jziotlogin',
   template: 'p9',
   semesterStart: '2026-09-07',
   weatherCity: { p: '广西壮族自治区', c: '河池市', d: '金城江区' },
   match: 'gxxd.net.cn',
-  whitelistText: 'xjw.gxxd.net.cn（学校教务系统）',
+  whitelistText: 'xjw.gxxd.net.cn、authserver.gxxd.net.cn（学校教务与统一身份认证）',
   updateRepo: 'lixiaaaaa123/jiaowu-kebiao',
   updateTagPrefix: 'gxxd-v'
 };

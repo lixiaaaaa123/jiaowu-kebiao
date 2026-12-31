@@ -1,9 +1,19 @@
 # 教务课表 · 开发日志
 
 > 作者：**Lux_** · 反馈 QQ：**2899381628**  
-> 当前正式版：**v1.0.9**（versionCode 10，2026-12-31 正式发布）  
+> 当前正式版：**v1.0.10**（versionCode 11，2026-12-31 正式发布）  
 > 技术栈：**Java（Android 原生）** + **HTML / CSS / JavaScript（WebView 界面）**  
 > 仓库：<https://github.com/lixiaaaaa123/jiaowu-kebiao>
+
+## 正式版 v1.0.10
+
+`2026-12-31` · `versionCode 11` · 类型：修复广西现代教务登录
+
+- **修复广现教务登录**：学校教务系统的正方直登不识别学生账号，改用学校统一身份认证（CAS，`authserver.gxxd.net.cn`）登录；`school-config.js` 预置 `ssoUrl`，同步直接走 CAS 单点登录并跳回教务。
+- **旧档案自动补全**：升级后首次启动自动把已有广现档案的 `base` / `apiRoot` / `vendor` / `ssoUrl` 同步为内置配置，保留已保存的学号和加密密码，无需重新填写；不需要用户手动编辑或重新探测。
+- **连接说明补全**：隐私声明同步补充统一身份认证地址 `authserver.gxxd.net.cn`，并修正单校隐私文案，不再把保存密码的账号同步误描述成网页登录。
+- **版本**：versionCode 11 / versionName 1.0.10；仅修改广现分支，柳职大、中南民大分支不变。
+- **验证**：账号密码经学校统一身份认证实测可登录并取到教务首页；`node --check app.js` 通过；Gradle Release 构建通过；模拟器验证旧档案自动补全 `ssoUrl`、保留账号密码、登录同步与签名证书一致。
 
 ## 正式版 v1.0.9
 

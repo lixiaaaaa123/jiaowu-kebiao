@@ -110,6 +110,23 @@ function ensureSingleProfile() {
     refreshProfiles();
     p = PROFILES.find(profileMatchesSchool);
   }
+  if (p && typeof KB.saveProfile === 'function') {
+    const wantBase = SCHOOL.base || p.base || '';
+    const wantRoot = SCHOOL.apiRoot || p.apiRoot || '';
+    const wantVendor = SCHOOL.vendor || p.vendor || 'manual';
+    const wantSso = SCHOOL.ssoUrl || p.ssoUrl || '';
+    if (p.base !== wantBase || p.apiRoot !== wantRoot || p.vendor !== wantVendor || p.ssoUrl !== wantSso) {
+      try {
+        KB.saveProfile(JSON.stringify({
+          id: p.id, school: p.school || SCHOOL.school,
+          base: wantBase, apiRoot: wantRoot, vendor: wantVendor, ssoUrl: wantSso,
+          user: p.user || '', pass: ''
+        }));
+        refreshProfiles();
+        p = PROFILES.find(profileMatchesSchool) || p;
+      } catch (e) {}
+    }
+  }
   if (p && typeof KB.switchProfile === 'function') {
     try {
       let nativeId = '';
@@ -2098,12 +2115,12 @@ const PRIVACY_TEXT =
 function privacyHTML() {
   if (!IS_SINGLE) return PRIVACY_TEXT;
   const isWeb = isWebVendor(SCHOOL.vendor);
-  const isWebAuth = SCHOOL.vendor === 'zf' && !!SCHOOL.ssoUrl;
+  const isWebAuth = SCHOOL.vendor === 'zf' && isZfWebAuthProfile(SCHOOL);
   const mode = isWeb
     ? '本应用采用 App 内网页登录导入：在 App 内打开学校官方网页，由你本人登录并打开课表页后读取本页课表；App 不保存你的账号密码，不抓取登录请求。'
     : (isWebAuth
       ? '本应用通过 App 内学校官方统一身份认证网页登录，由你本人完成登录（密码 / 短信 / 扫码均可），App 不保存账号密码，只在本机复用登录后的教务会话读取课表、成绩、考试。'
-      : '教务账号密码经 AES/GCM 加密后仅存本机（密钥在 AndroidKeyStore），App 直接连接学校教务系统读取课表、成绩、考试，开发者接触不到你的账号密码。');
+      : '教务账号密码经 AES/GCM 加密后仅存本机（密钥在 AndroidKeyStore），App 直接连接学校教务系统及统一身份认证系统（authserver.gxxd.net.cn）读取课表、成绩、考试，开发者接触不到你的账号密码。');
   const wl = SCHOOL.whitelistText || (SCHOOL.base || '');
   const tagNote = UPDATE_TAG_PREFIX ? '本应用专属前缀「' + esc(UPDATE_TAG_PREFIX) + '」的 Release' : 'Release';
   return '本应用是「' + esc(SCHOOL.school) + '」单校版，个人开发，非学校官方出品。本应用无后台服务器。' + mode +

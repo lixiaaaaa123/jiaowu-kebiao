@@ -7,13 +7,13 @@
 **多学校课表同步 · 教务 / 学习通导入 · 考试与成绩 · 上课提醒**
 
 作者：**Lux_**  
-版本号：**v1.0.9**（versionCode 10）  
+版本号：**v1.0.10**（versionCode 11）  
 编程语言：**Java（Android 原生）** + **HTML / CSS / JavaScript（WebView 界面）**  
 反馈 QQ：**2899381628**（直接搜索 QQ 号添加）
 
 </div>
 
-> **广现课表 v1.0.9 下载（广西现代职业技术学院专属版，包名 `com.gxxd.kebiao`）**：[直接下载 APK](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/download/gxxd-v1.0.9/gxxd-kebiao-v1.0.9.apk) ｜ [版本页](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/tag/gxxd-v1.0.9)
+> **广现课表 v1.0.10 下载（广西现代职业技术学院专属版，包名 `com.gxxd.kebiao`）**：[直接下载 APK](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/download/gxxd-v1.0.10/gxxd-kebiao-v1.0.10.apk) ｜ [版本页](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/tag/gxxd-v1.0.10)
 
 
 ---
@@ -46,9 +46,9 @@
 
 ## 下载
 
-- 本校本版本 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/download/gxxd-v1.0.9/gxxd-kebiao-v1.0.9.apk>
-- 当前版本：**v1.0.9**（见 [gxxd-v1.0.9](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/tag/gxxd-v1.0.9)）
-- 开发日志：[CHANGELOG.md](CHANGELOG.md)（正式版 v1.0.9 – v1.0.0 + 开发阶段记录）
+- 本校本版本 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/download/gxxd-v1.0.10/gxxd-kebiao-v1.0.10.apk>
+- 当前版本：**v1.0.10**（见 [gxxd-v1.0.10](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/tag/gxxd-v1.0.10)）
+- 开发日志：[CHANGELOG.md](CHANGELOG.md)（正式版 v1.0.10 – v1.0.0 + 开发阶段记录）
 
 ## 技术栈
 
