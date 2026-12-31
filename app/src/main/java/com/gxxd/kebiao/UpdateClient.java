@@ -54,11 +54,18 @@ public final class UpdateClient {
                 o = new JSONObject(sb.toString());
             } else {
                 JSONArray list = new JSONArray(sb.toString());
+                String bestTag = "";
                 for (int i = 0; i < list.length(); i++) {
                     JSONObject rel = list.optJSONObject(i);
                     if (rel == null || rel.optBoolean("draft", false)) continue;
                     String tag = rel.optString("tag_name", "");
-                    if (tag.startsWith(prefix)) { o = rel; break; }
+                    if (!tag.startsWith(prefix)) continue;
+                    // GitHub 返回顺序不等于版本顺序（1.0.9 可能排在 1.0.10 前面），
+                    // 必须遍历全部匹配项，按版本号取最大，不能取第一条。
+                    if (o == null || isNewerVersion(tag, bestTag)) {
+                        o = rel;
+                        bestTag = tag;
+                    }
                 }
                 if (o == null) return err("还没有发布版本");
             }
@@ -98,6 +105,33 @@ public final class UpdateClient {
         } finally {
             if (cn != null) cn.disconnect();
         }
+    }
+
+    /** 从 tag 中提取 major.minor.patch，用于比较版本大小。 */
+    private static int[] versionParts(String tag) {
+        int[] out = new int[]{0, 0, 0};
+        if (tag == null) return out;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(\\d+)\\.(\\d+)\\.(\\d+)")
+                .matcher(tag);
+        if (m.find()) {
+            try {
+                out[0] = Integer.parseInt(m.group(1));
+                out[1] = Integer.parseInt(m.group(2));
+                out[2] = Integer.parseInt(m.group(3));
+            } catch (Exception ignored) {
+            }
+        }
+        return out;
+    }
+
+    private static boolean isNewerVersion(String a, String b) {
+        int[] x = versionParts(a);
+        int[] y = versionParts(b);
+        for (int i = 0; i < 3; i++) {
+            if (x[i] != y[i]) return x[i] > y[i];
+        }
+        return false;
     }
 
     private static String err(String msg) {
