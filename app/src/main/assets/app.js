@@ -124,6 +124,7 @@ function stateKey() { return 'gxxd_state_v2_' + (ACTIVE && ACTIVE.id ? ACTIVE.id
 const DEFAULTS = {
   semesterStart: SCHOOL.semesterStart || '2026-08-31', season: SCHOOL.template || DEFAULT_TEMPLATE, theme: 'default',
   remindOn: true, lead: 10, autoSync: true, lastSync: 0, lastErr: '', weatherOn: false, weatherCity: null,
+  countdownNotifyOn: false,
   soundOn: true, vibrateOn: true, autoUpdateCheck: true,
   courses: [], exams: [], grades: [], countdowns: [], semesters: [], activeSemId: ''
 };
@@ -1064,6 +1065,8 @@ function renderMe() {
   renderSemesterList();
   $('#remindOn').checked = !!S.remindOn;
   $('#lead').value = String(S.lead);
+  const cdnChk = $('#countdownNotifyOn');
+  if (cdnChk) cdnChk.checked = !!S.countdownNotifyOn;
   $('#soundOn').checked = !!S.soundOn;
   $('#vibrateOn').checked = !!S.vibrateOn;
   $('#weatherOn').checked = !!S.weatherOn;
@@ -1101,7 +1104,7 @@ function renderMe() {
   const sd = semStart();
   const semNow = activeSem();
   setTxt('#sumSemester', (semNow ? semNow.name + ' · ' : '') + '开学 ' + fmtMD(sd) + (activeSemesterIsCurrent(new Date()) ? '' : ' · 非当前'));
-  setBadge('#badgeSemester', S.remindOn ? '提前' + S.lead + '分钟' : '提醒关闭');
+  setBadge('#badgeSemester', (S.remindOn ? '提前' + S.lead + '分钟' : '提醒关闭') + (S.countdownNotifyOn ? ' · 倒计时' : ''));
   let appSum = (themeNames[S.theme] || '默认') + '主题 · 天气' + (S.weatherOn ? '开启' : '关闭');
   if (S.countdowns.length) appSum += ' · 倒数日 ' + S.countdowns.length + ' 个';
   setTxt('#sumAppearance', appSum);
@@ -2656,8 +2659,37 @@ window.KB_onWebImport = function (r) {
 };
 window.KB_onScuecImport = window.KB_onWebImport; // 兼容旧版原生回调名
 
-/* ---------- 上课提醒 ---------- */
+/* ---------- 上课提醒与倒计时 ---------- */
+function buildClassCountdownPlan(now) {
+  const plan = [];
+  if (!S || !S.countdownNotifyOn) return plan;
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  for (let d = 0; d < 7; d++) {
+    const date = addDays(base, d);
+    coursesOn(date).forEach(c => {
+      const len = Math.max(1, c.len || 1);
+      const s = pDate(date, c.start, 's');
+      const e = pDate(date, c.start + len - 1, 'e');
+      if (!s || !e || e.getTime() <= now.getTime() + 1000) return;
+      plan.push({
+        start: s.getTime(), end: e.getTime(),
+        name: String(c.name || '课程'), room: String(c.room || ''),
+        period: c.start, len
+      });
+    });
+  }
+  plan.sort((a, b) => a.start - b.start || a.end - b.end);
+  return plan;
+}
+function pushClassCountdown() {
+  if (!window.KB || typeof KB.setClassCountdown !== 'function') return;
+  const on = !!S.countdownNotifyOn;
+  KB.setClassCountdownEnabled(on);
+  if (!on) return;
+  try { KB.setClassCountdown(JSON.stringify(buildClassCountdownPlan(new Date()))); } catch (e) {}
+}
 function pushReminders() {
+  pushClassCountdown();
   if (!window.KB) return;
   KB.setRemindEnabled(!!S.remindOn);
   if (!S.remindOn) return;
@@ -2680,6 +2712,13 @@ function pushReminders() {
   plan.sort((a, b) => a.ts - b.ts);
   KB.setReminders(JSON.stringify(plan));
 }
+/* 通知栏倒计时点击后由原生调用：切回今日页 */
+window.KB_openToday = function () {
+  try {
+    closeSheet();
+    showTab('today');
+  } catch (e) {}
+};
 
 /* ---------- 演示数据（单独标记；同步教务或手动清除时一起删掉） ---------- */
 const DEMO_COURSE_SEED = [
@@ -2998,6 +3037,16 @@ function bindEvents() {
   $('#remindOn').onchange = e => { S.remindOn = e.target.checked; save(); renderMe(); pushReminders(); toast(S.remindOn ? '上课提醒已开启' : '上课提醒已关闭'); };
   $('#lead').onchange = e => { S.lead = +e.target.value; save(); renderMe(); pushReminders(); };
   $('#testNotify').onclick = () => { if (window.KB) KB.testNotify(); toast('已发送测试通知'); };
+  const cdnToggle = $('#countdownNotifyOn');
+  if (cdnToggle) cdnToggle.onchange = e => {
+    S.countdownNotifyOn = e.target.checked; save(); renderMe(); pushClassCountdown();
+    toast(S.countdownNotifyOn ? '上课倒计时通知已开启' : '上课倒计时通知已关闭');
+  };
+  const cdnTest = $('#testClassCountdown');
+  if (cdnTest) cdnTest.onclick = () => {
+    if (window.KB && KB.testClassCountdown) KB.testClassCountdown();
+    toast('已发送倒计时通知预览');
+  };
   $('#soundOn').onchange = e => { S.soundOn = e.target.checked; save(); renderMe(); if (S.soundOn) tapFeedback(); toast(S.soundOn ? '按键音效已开启' : '按键音效已关闭'); };
   $('#vibrateOn').onchange = e => { S.vibrateOn = e.target.checked; save(); renderMe(); if (S.vibrateOn) tapFeedback(); toast(S.vibrateOn ? '按键震动已开启' : '按键震动已关闭'); };
   // 全局按键反馈：点按钮/卡片/开关时发一声短促的“嗒”并轻震一下
@@ -3064,6 +3113,8 @@ if (!window.KB) {
     loginScuec() { setTimeout(() => window.KB_onWebImport({ ok: false, err: '浏览器预览模式不支持网页登录，请在 App 内使用' }), 200); },
     syncLog: () => '', requestLog: () => '',
     setReminders() {}, setRemindEnabled() {}, getRemindEnabled: () => true,
+    setClassCountdown() {}, setClassCountdownEnabled() {}, getClassCountdownEnabled: () => false,
+    testClassCountdown() {},
     testNotify() {}, appVersion: () => 'preview', vibrate() {},
     checkUpdate() { setTimeout(() => window.KB_onUpdate({ ok: false, err: '浏览器预览模式无法检查更新' }), 200); },
     downloadUpdate() { setTimeout(() => window.KB_onUpdateDownload({ phase: 'error', err: '浏览器预览模式无法下载更新' }), 200); },

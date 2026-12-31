@@ -7,13 +7,13 @@
 **多学校课表同步 · 教务 / 学习通导入 · 考试与成绩 · 上课提醒**
 
 作者：**Lux_**  
-版本号：**v1.0.8**（versionCode 9）  
+版本号：**v1.0.9**（versionCode 10）  
 编程语言：**Java（Android 原生）** + **HTML / CSS / JavaScript（WebView 界面）**  
 反馈 QQ：**2899381628**（直接搜索 QQ 号添加）
 
 </div>
 
-> **广现课表 v1.0.8 下载（广西现代职业技术学院专属版，包名 `com.gxxd.kebiao`）**：[直接下载 APK](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/download/gxxd-v1.0.8/gxxd-kebiao-v1.0.8.apk) ｜ [版本页](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/tag/gxxd-v1.0.8)
+> **广现课表 v1.0.9 下载（广西现代职业技术学院专属版，包名 `com.gxxd.kebiao`）**：[直接下载 APK](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/download/gxxd-v1.0.9/gxxd-kebiao-v1.0.9.apk) ｜ [版本页](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/tag/gxxd-v1.0.9)
 
 
 ---
@@ -35,6 +35,7 @@
 - **今日状态**：今日页顶部卡片与课表红线共用 `core.js` 的时间/作息逻辑，正确区分「正在上课（距下课倒计时）」「下一节课」「今日课程已全部结束」；上课前和上课中不会误报已结束。
 - **考试 / 成绩**：考试按时间进入课表（带「考试」标记），成绩页按学期汇总。
 - **上课提醒**：本地通知提醒，按课表时间推送，支持测试通知与开机后恢复提醒。
+- **通知栏上课倒计时**：开启后仅在上课期间显示低优先级常驻通知，使用系统 Chronometer 实时显示「距下课还有」的倒计时，附课程名、教室、节次和每分钟更新的进度条；下课后自动消失并自动衔接到下一节，点击通知回到今日页。默认关闭，可在「设置 → 学期与提醒」开启或预览；开机、修改时间 / 时区、应用更新后自动重排。
 - **主题与外观**：默认、深色、毛玻璃、iOS、曼巴、初号机六套主题；初号机主题带原创抽象壁纸与海报式界面；状态栏颜色与图标明暗随主题自动同步。
 - **关于与更新**：
   - 「关于与反馈」展示作者头像、作者名 **Lux_**、版本号、编程语言、反馈 QQ **2899381628**。
@@ -45,9 +46,9 @@
 
 ## 下载
 
-- 本校本版本 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/download/gxxd-v1.0.8/gxxd-kebiao-v1.0.8.apk>
-- 当前版本：**v1.0.8**（见 [gxxd-v1.0.8](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/tag/gxxd-v1.0.8)）
-- 开发日志：[CHANGELOG.md](CHANGELOG.md)（正式版 v1.0.8 – v1.0.0 + 开发阶段记录）
+- 本校本版本 APK：<https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/download/gxxd-v1.0.9/gxxd-kebiao-v1.0.9.apk>
+- 当前版本：**v1.0.9**（见 [gxxd-v1.0.9](https://github.com/lixiaaaaa123/jiaowu-kebiao/releases/tag/gxxd-v1.0.9)）
+- 开发日志：[CHANGELOG.md](CHANGELOG.md)（正式版 v1.0.9 – v1.0.0 + 开发阶段记录）
 
 ## 技术栈
 
